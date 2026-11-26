@@ -1,10 +1,7 @@
 "<unknown>"
 steamwebhelper.exe
 WindowsTerminal.exe
-msedge.exe
-chrome.exe
 Discord.exe
-dwm.exe
 explorer.exe
 cleanmeterfork.exe
 cleanmeter.exe

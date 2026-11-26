@@ -38,8 +38,12 @@ import app.cleanmeter.target.desktop.ui.components.Pill
 import app.cleanmeter.target.desktop.ui.overlay.conditional
 import java.util.*
 
+
+
 @Composable
 internal fun FpsSection(overlaySettings: OverlaySettings, data: HardwareMonitorData) {
+    val monitorHz = remember { monitorRefreshRate() }
+    val fpsDisplay = if (data.FPS > 0) "${data.FPS}" else if (overlaySettings.appearance.showMonitorRefreshRate) "${monitorHz} Hz" else "—"
     if (overlaySettings.sensors.framerate.isEnabled || overlaySettings.sensors.frametime.isEnabled) {
         if (overlaySettings.isHorizontal) {
             Pill(
@@ -48,7 +52,7 @@ internal fun FpsSection(overlaySettings: OverlaySettings, data: HardwareMonitorD
             ) {
                 if (overlaySettings.sensors.framerate.isEnabled) {
                     Text(
-                        text = "${data.FPS}",
+                        text = fpsDisplay,
                         color = Color.White,
                         fontSize = 16.sp,
                         lineHeight = 0.sp,
@@ -95,7 +99,7 @@ internal fun FpsSection(overlaySettings: OverlaySettings, data: HardwareMonitorD
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         if (overlaySettings.sensors.framerate.isEnabled) {
                             Text(
-                                text = "${data.FPS}",
+                                text = fpsDisplay,
                                 color = Color.White,
                                 fontSize = 16.sp,
                                 lineHeight = 0.sp,
@@ -166,3 +170,10 @@ private fun FrametimeGraph(data: HardwareMonitorData, isHorizontal: Boolean) {
             drawRect(brush = Brush.horizontalGradient(colors), blendMode = BlendMode.DstIn)
         })
 }
+
+private fun monitorRefreshRate(): Int = try {
+    java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.displayMode.refreshRate
+} catch (t: Throwable) {
+    0
+}
+

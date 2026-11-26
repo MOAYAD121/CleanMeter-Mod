@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Text
 import androidx.compose.runtime.Composable
@@ -35,9 +36,11 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -58,9 +61,10 @@ private val ClockFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:
 fun OverlaySurface(
     appearance: OverlayAppearance,
     modifier: Modifier = Modifier,
+    shapeIndex: Int = 0,
     content: @Composable () -> Unit,
 ) {
-    val shape = RoundedCornerShape(appearance.cornerRadius.dp)
+    val shape = overlayShape(appearance, shapeIndex)
     val backgroundModifier = when (appearance.backgroundStyle) {
         OverlayAppearance.BackgroundStyle.None -> Modifier
         OverlayAppearance.BackgroundStyle.Solid -> Modifier.background(appearance.backgroundColor.asColor(), shape)
@@ -107,6 +111,25 @@ fun OverlaySurface(
     ) {
         content()
     }
+}
+
+fun overlayShape(appearance: OverlayAppearance, index: Int = 0): Shape {
+    val base = when (appearance.tileShape) {
+        OverlayAppearance.TileShape.Rounded -> RoundedCornerShape(appearance.cornerRadius.dp)
+        OverlayAppearance.TileShape.Pill -> RoundedCornerShape(50)
+        OverlayAppearance.TileShape.Square -> RoundedCornerShape(0.dp)
+        OverlayAppearance.TileShape.CutCorner -> CutCornerShape(appearance.cornerRadius.dp)
+        OverlayAppearance.TileShape.Circle -> CircleShape
+        OverlayAppearance.TileShape.Mixed -> null
+    }
+    if (base != null && !appearance.mixedTileShapes) return base
+    val cycle = listOf(
+        RoundedCornerShape(appearance.cornerRadius.dp),
+        CutCornerShape(appearance.cornerRadius.dp),
+        CircleShape,
+        RoundedCornerShape(50),
+    )
+    return cycle[index.coerceAtLeast(0) % cycle.size]
 }
 
 @Composable
@@ -170,10 +193,11 @@ fun MetricTile(
     appearance: OverlayAppearance,
     showTileChrome: Boolean,
     modifier: Modifier = Modifier,
+    shapeIndex: Int = 0,
 ) {
     val accent = metric.resolvedColor(appearance)
     val scale = appearance.globalScale * appearance.density.scale
-    val shape = RoundedCornerShape((appearance.cornerRadius * 0.65f).dp)
+    val shape = overlayShape(appearance, shapeIndex)
 
     val history = remember(metric.id) { mutableStateListOf<Float>() }
     LaunchedEffect(metric.historyValue) {
@@ -205,6 +229,7 @@ fun MetricTile(
 
     Column(
         modifier = modifier
+            .graphicsLayer(alpha = appearance.perTileOpacity.coerceIn(0.05f, 1f))
             .then(
                 if (showTileChrome && appearance.tileBackgroundEnabled) {
                     Modifier.background(

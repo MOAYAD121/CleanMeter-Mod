@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.cleanmeter.core.common.hardwaremonitor.HardwareMonitorData
+import app.cleanmeter.core.common.hardwaremonitor.bestNetworkSensor
 import app.cleanmeter.core.common.hardwaremonitor.getReading
 import app.cleanmeter.target.desktop.model.OverlaySettings
 import app.cleanmeter.target.desktop.i18n.tr
@@ -44,14 +45,26 @@ import app.cleanmeter.target.desktop.ui.overlay.conditional
 
 @Composable
 internal fun NetSection(overlaySettings: OverlaySettings, data: HardwareMonitorData) {
-    if (overlaySettings.sensors.upRate.isValid() || overlaySettings.sensors.downRate.isValid()) {
+    val appearance = overlaySettings.appearance
+    val upId = if (appearance.networkAutoInterface) bestNetworkReadingId(data, true) else overlaySettings.sensors.upRate.customReadingId
+    val downId = if (appearance.networkAutoInterface) bestNetworkReadingId(data, false) else overlaySettings.sensors.downRate.customReadingId
+    val rawUp = data.getReading(upId)?.Value ?: 0f
+    val rawDown = data.getReading(downId)?.Value ?: 0f
+    val smoothedUp = remember { mutableFloatStateOf(0f) }
+    val smoothedDown = remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(data, rawUp, rawDown, appearance.networkSmoothing) {
+        val alpha = (1f - appearance.networkSmoothing).coerceIn(0.05f, 0.9f)
+        smoothedUp.floatValue += alpha * (rawUp - smoothedUp.floatValue)
+        smoothedDown.floatValue += alpha * (rawDown - smoothedDown.floatValue)
+    }
+    if (overlaySettings.sensors.upRate.isValid() || overlaySettings.sensors.downRate.isValid() || appearance.networkAutoInterface) {
         if (overlaySettings.isHorizontal) {
             Pill(
                 title = tr("NET"),
                 isHorizontal = true,
             ) {
                 if (overlaySettings.sensors.downRate.isValid()) {
-                    val dlRate = data.getReading(overlaySettings.sensors.downRate.customReadingId)?.Value ?: 0f
+                    val dlRate = smoothedDown.floatValue
                     Row(verticalAlignment = Alignment.Bottom) {
                         Icon(
                             painterResource("icons/arrow_down.svg"),
@@ -63,7 +76,7 @@ internal fun NetSection(overlaySettings: OverlaySettings, data: HardwareMonitorD
                 }
 
                 if (overlaySettings.sensors.upRate.isValid()) {
-                    val upRate = data.getReading(overlaySettings.sensors.upRate.customReadingId)?.Value ?: 0f
+                    val upRate = smoothedUp.floatValue
                     Row(verticalAlignment = Alignment.Bottom) {
                         Icon(
                             painterResource("icons/arrow_down.svg"),
@@ -75,7 +88,12 @@ internal fun NetSection(overlaySettings: OverlaySettings, data: HardwareMonitorD
                 }
 
                 if (overlaySettings.netGraph) {
-                    NetGraph(data = data, isHorizontal = true, overlaySettings = overlaySettings)
+                    NetGraph(
+                        upRate = smoothedUp.floatValue,
+                        downRate = smoothedDown.floatValue,
+                        isHorizontal = true,
+                        overlaySettings = overlaySettings,
+                    )
                 }
             }
         } else {
@@ -103,7 +121,7 @@ internal fun NetSection(overlaySettings: OverlaySettings, data: HardwareMonitorD
 
                     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (overlaySettings.sensors.downRate.isValid()) {
-                            val dlRate = data.getReading(overlaySettings.sensors.downRate.customReadingId)?.Value ?: 0f
+                            val dlRate = smoothedDown.floatValue
                             Row(verticalAlignment = Alignment.Bottom) {
                                 Icon(
                                     painterResource("icons/arrow_down.svg"),
@@ -115,7 +133,7 @@ internal fun NetSection(overlaySettings: OverlaySettings, data: HardwareMonitorD
                         }
 
                         if (overlaySettings.sensors.upRate.isValid()) {
-                            val upRate = data.getReading(overlaySettings.sensors.upRate.customReadingId)?.Value ?: 0f
+                            val upRate = smoothedUp.floatValue
                             Row(verticalAlignment = Alignment.Bottom) {
                                 Icon(
                                     painterResource("icons/arrow_down.svg"),
@@ -129,15 +147,28 @@ internal fun NetSection(overlaySettings: OverlaySettings, data: HardwareMonitorD
                 }
 
                 if (overlaySettings.netGraph) {
-                    NetGraph(data = data, isHorizontal = false, overlaySettings = overlaySettings)
+                    NetGraph(
+                        upRate = smoothedUp.floatValue,
+                        downRate = smoothedDown.floatValue,
+                        isHorizontal = false,
+                        overlaySettings = overlaySettings,
+                    )
                 }
             }
         }
     }
 }
 
+private fun bestNetworkReadingId(data: HardwareMonitorData, upload: Boolean): String =
+    data.bestNetworkSensor(upload)?.Identifier.orEmpty()
+
 @Composable
-private fun NetGraph(data: HardwareMonitorData, isHorizontal: Boolean, overlaySettings: OverlaySettings) {
+private fun NetGraph(
+    upRate: Float,
+    downRate: Float,
+    isHorizontal: Boolean,
+    overlaySettings: OverlaySettings,
+) {
     if (!overlaySettings.sensors.upRate.isEnabled && !overlaySettings.sensors.downRate.isEnabled) return
 
     val largestUp = remember { mutableFloatStateOf(0f) }
@@ -163,9 +194,8 @@ private fun NetGraph(data: HardwareMonitorData, isHorizontal: Boolean, overlaySe
         }
     }
 
-    LaunchedEffect(data) {
-        val dlRate = data.getReading(overlaySettings.sensors.downRate.customReadingId)?.Value ?: 0f
-        val upRate = data.getReading(overlaySettings.sensors.upRate.customReadingId)?.Value ?: 0f
+    LaunchedEffect(upRate, downRate) {
+        val dlRate = downRate
 
         upRatePoints.add((upRate / largestUp.floatValue.coerceAtLeast(1f)).coerceIn(0f, 1f))
         downRatePoints.add((dlRate / largestDown.floatValue + .2f).coerceIn(0f, 1f))

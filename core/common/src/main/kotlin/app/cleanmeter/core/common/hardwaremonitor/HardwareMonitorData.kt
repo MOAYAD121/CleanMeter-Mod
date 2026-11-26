@@ -88,6 +88,29 @@ fun HardwareMonitorData.readings(namePart: String): List<HardwareMonitorData.Sen
 fun HardwareMonitorData.getReading(identifier: String) = Sensors.firstOrNull { it.Identifier == identifier }
 fun HardwareMonitorData.getReading(identifier: String, namePart: String) = Sensors.firstOrNull { it.Identifier == identifier && it.Name.contains(namePart, true) }
 
+/**
+ * Picks the busiest network interface from the LibreHardwareMonitor throughput
+ * sensors. Matching "DL"/"UP" in the sensor name never worked: the library
+ * reports "Download Speed"/"Upload Speed" as SensorType.Throughput. The
+ * identifier suffixes (/0 download, /1 upload) cover builds that translate
+ * those names.
+ */
+fun HardwareMonitorData.bestNetworkSensor(upload: Boolean): HardwareMonitorData.Sensor? {
+    val direction = if (upload) "upload" else "download"
+    val shortDirection = if (upload) "up" else "down"
+    return Sensors.filter { sensor ->
+        val name = sensor.Name.lowercase()
+        val identifier = sensor.Identifier.lowercase()
+        sensor.SensorType == HardwareMonitorData.SensorType.Throughput && (
+            name.contains(direction) ||
+                name.contains(shortDirection) ||
+                name.contains("rate") ||
+                identifier.contains(shortDirection) ||
+                identifier.endsWith(if (upload) "/1" else "/0")
+            )
+    }.maxByOrNull { it.Value }
+}
+
 val HardwareMonitorData.FPS: Int
     get() {
         // The monitor reports the average over the last second, which is what

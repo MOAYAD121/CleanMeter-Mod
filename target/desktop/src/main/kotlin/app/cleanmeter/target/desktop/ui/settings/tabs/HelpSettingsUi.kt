@@ -83,6 +83,16 @@ internal fun HelpSettingsUi(
         }
 
         CollapsibleSection(
+            title = tr("VIDEO & DESKTOP CAPTURE"),
+        ) {
+            Text(
+                text = tr("To measure video or desktop frames, pick chrome.exe, msedge.exe or dwm.exe from Monitored app in the Stats tab."),
+                style = LocalTypography.current.bodyM,
+                color = LocalColorScheme.current.text.paragraph1,
+            )
+        }
+
+        CollapsibleSection(
             title = tr("FREQUENTLY ASKED QUESTIONS"),
         ) {
             FrequentlyAskedQuestions(

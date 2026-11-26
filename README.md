@@ -1,88 +1,32 @@
-# CleanMeter Mod
+<a href="https://cleanmeter.app"><img width="100%" src="https://github.com/user-attachments/assets/dd41db59-e6d0-4eb8-aff0-c79590401de3" alt="Payload headless CMS Admin panel built with React" /></a>
+<br />
+<br />
 
-نسخة معدّلة (Fork) من **CleanMeter 1.1.0** تعمل دون اتصال، بواجهة عربية/إنجليزية كاملة، وطبقة عائمة لمراقبة الأداء، وتطبيق أندرويد مستقل لمراقبة عتاد الهاتف.
+<p align="left">
+  <a href="https://github.com/Danil0v3s/CleanMeter/actions"><img alt="GitHub Workflow Status" src="https://img.shields.io/github/actions/workflow/status/Danil0v3s/CleanMeter/build.yml?style=flat-square"></a>
+  &nbsp;
+  <a href="https://discord.gg/phqwe89cvE"><img alt="Discord" src="https://img.shields.io/discord/1297574228698337405?label=Discord&color=7289da&style=flat-square" /></a>
+  &nbsp;
+  <a href="https://github.com/Danil0v3s/CleanMeter/graphs/contributors"><img alt="npm" src="https://img.shields.io/github/contributors-anon/Danil0v3s/CleanMeter?color=yellow&style=flat-square"/></a>
+  &nbsp;
+  <a href="https://github.com/Danil0v3s/CleanMeter/releases/latest"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/Danil0v3s/CleanMeter"></a>
+</p>
+<hr/>
+<h4>
+<a target="_blank" href="https://ko-fi.com/danil0v3s" rel="dofollow"><strong>Donate via ko-fi</strong></a>&nbsp;·&nbsp;<a target="_blank" href="https://www.paypal.com/donate/?hosted_button_id=W2GU6AHGQUND8" rel="dofollow"><strong>Donate via PayPal</strong></a>&nbsp;·&nbsp;<a target="_blank" href="https://www.instagram.com/mars.designs" rel="dofollow"><strong>Follow our Designer</strong></a>
+</h4>
+<hr/>
 
-- **التحميل:** كل الإصدارات في صفحة [Releases](../../releases).
-- **الترخيص:** GPL-3.0، راجع [LICENSE](LICENSE).
-- **دون تليمتري أو إعلانات أو تحديث تلقائي**، والتطبيق لا يتصل بالشبكة.
-- **مفتاح توقيع APK غير مضمّن في المستودع** ولا يُرفع مع المصدر.
+> [!IMPORTANT]  
+> 🎉 <strong>We've released 1.0!</strong> Star this repo or keep an eye on it to follow along.
 
-## الإصدارات المتاحة
+CleanMeter is the first gamer oriented clean statistics tracker, no fuss no muss, dead simple setup and good looking visuals.
 
-| الإصدار | ويندوز | أندرويد | المصدر |
-|---|---|---|---|
-| **1.2.3** | Setup + Portable | APK | مرفقان |
-| **1.2.2** | Setup + Portable | APK | مرفقان |
-| **1.2.1** | — | — | مرفق فقط |
+### Benefits over traditional performance trackers
+- This looks good
+- No fluorescent numbers with Arial 12
+- Doesn't mess with your power profile or fan setup
 
-لا تتوفر ملفات بناء للإصدار 1.2.0. كل ملفات البناء تُرفع كأصول في صفحة Releases، لا داخل شجرة Git، حتى يبقى المستودع خفيفًا.
-
-## ما الجديد في 1.2.3
-
-إصلاح تكبير نافذة الإعدادات على ويندوز:
-
-- زر **تكبير/استعادة** في شريط العنوان، ونقر مزدوج على الشريط.
-- إزالة كود كان يفرض عرض `650dp` بعد كل تغيير حجم.
-- تكبير يدوي إلى **مساحة عمل الشاشة** مع استثناء شريط المهام، وحفظ/استعادة الحدود السابقة، لأن ويندوز يرفض `SW_MAXIMIZE` على نافذة بلا إطار (`WS_POPUP`).
-- عرض رقم الإصدار الحقيقي في الشريط الجانبي بدل `1.1.0` الثابت.
-
-التفاصيل الكاملة في [FORK-CHANGES.md](FORK-CHANGES.md) و[README-AR.md](README-AR.md).
-
-> **حالة الاختبار:** بُني الإصدار دون أخطاء، لكن اختبار زر التكبير بصريًا لم يُجرَ بعد على نسخة 1.2.3. خطوات الاختبار المتبقي مذكورة في `FORK-CHANGES.md`.
-
-## بنية المستودع
-
-```
-.
-├── core/ target/ HardwareMonitor/ presentmon/   # تطبيق ويندوز (Kotlin + Compose Desktop + .NET)
-├── android-phone/                                # تطبيق أندرويد المستقل
-├── gradle/ gradlew gradlew.bat                   # Gradle Wrapper
-├── README-AR.md                                  # دليل الاستخدام الكامل بالعربية
-├── FORK-CHANGES.md                               # كل التغييرات مقارنة بالأصل
-├── THIRD-PARTY-NOTICES.md                        # تراخيص المكوّنات الخارجية
-└── README-UPSTREAM.md                            # README المشروع الأصلي
-```
-
-## البناء
-
-### ويندوز
-
-المتطلبات: Windows 10/11 x64، JDK 17، .NET 8 SDK.
-
-```powershell
-.\gradlew.bat :target:desktop:createDistributable
-.\gradlew.bat :target:desktop:packageExe
-```
-
-الناتج:
-
-- `target/desktop/build/compose/binaries/main/app/cleanmeterfork/`
-- `target/desktop/build/compose/binaries/main/exe/cleanmeterfork-1.2.3.exe`
-
-### أندرويد
-
-المتطلبات: Android SDK build-tools 35.0.0، `platforms/android-35`، JDK 17، Python 3.
-
-```powershell
-cd android-phone
-powershell -ExecutionPolicy Bypass -File .\build-apk.ps1
-```
-
-> سكربت البناء ينشئ مفتاح توقيع محليًا عند أول تشغيل. **لا ترفع** `android-phone/signing/` أو أي ملف `.jks`، وغيّر كلمة المرور الافتراضية قبل توزيع نسخة موقّعة.
-
-## الترخيص والإسناد
-
-هذا المشروع مشتق من [CleanMeter](https://github.com/Danil0v3s/CleanMeter) الإصدار 1.1.0 (الالتزام `9c4b5e3`)، وهو مرخّص تحت GPL-3.0. التعديلات في هذا المستودع متاحة تحت الرخصة نفسها. راجع [LICENSE](LICENSE) و[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
-
----
-
-## English
-
-A community fork of **CleanMeter 1.1.0** with full Arabic/English UI, an offline floating performance overlay, and a standalone Android hardware-monitor app.
-
-- Downloads: see the [Releases](../../releases) page.
-- License: **GPL-3.0** (see [LICENSE](LICENSE)).
-- No telemetry, no ads, no auto-updater, no network access from the app.
-- The Android signing key is **not** part of this repository.
-
-Version 1.2.3 fixes the Windows settings window: a maximize/restore button and title-bar double-click, removal of the hard-coded 650dp width, and borderless-window maximize to the monitor work area because Windows rejects `SW_MAXIMIZE` on an undecorated `WS_POPUP` window. The on-screen click test for 1.2.3 is still pending; see [FORK-CHANGES.md](FORK-CHANGES.md).
+### Current Limitations
+- Doesn't work with exclusive fullscreen
+- Given our mission is to look _good_ and _clean_ at the same time, we might hold on to release new features because we need time to think how to accommodate our UI. We can't just enable every possible sensor, sorry.

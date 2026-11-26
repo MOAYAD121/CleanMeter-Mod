@@ -7,6 +7,7 @@ import androidx.compose.ui.text.font.FontWeight
 import app.cleanmeter.core.common.hardwaremonitor.FPS
 import app.cleanmeter.core.common.hardwaremonitor.Frametime
 import app.cleanmeter.core.common.hardwaremonitor.HardwareMonitorData
+import app.cleanmeter.core.common.hardwaremonitor.bestNetworkSensor
 import app.cleanmeter.core.common.hardwaremonitor.RamTotal
 import app.cleanmeter.core.common.hardwaremonitor.RamUsage
 import app.cleanmeter.core.common.hardwaremonitor.RamUsagePercent
@@ -444,10 +445,14 @@ fun buildMetrics(
     }
 
     // ---- Network ---------------------------------------------------------
-    val downSensor = settings.sensors.downRate.customReadingId
-        .takeIf { it.isNotBlank() }
-        ?.let { data.getReading(it) }
-        ?: data.networkSensor("Download")
+    val downSensor = if (appearance.networkAutoInterface) {
+        data.bestNetworkSensor(upload = false)
+    } else {
+        settings.sensors.downRate.customReadingId
+            .takeIf { it.isNotBlank() }
+            ?.let { data.getReading(it) }
+            ?: data.networkSensor("Download")
+    }
 
     if (settings.sensors.downRate.isEnabled) {
         val rate = downSensor?.Value
@@ -462,10 +467,14 @@ fun buildMetrics(
         )
     }
 
-    val upSensor = settings.sensors.upRate.customReadingId
-        .takeIf { it.isNotBlank() }
-        ?.let { data.getReading(it) }
-        ?: data.networkSensor("Upload")
+    val upSensor = if (appearance.networkAutoInterface) {
+        data.bestNetworkSensor(upload = true)
+    } else {
+        settings.sensors.upRate.customReadingId
+            .takeIf { it.isNotBlank() }
+            ?.let { data.getReading(it) }
+            ?: data.networkSensor("Upload")
+    }
 
     if (settings.sensors.upRate.isEnabled) {
         val rate = upSensor?.Value

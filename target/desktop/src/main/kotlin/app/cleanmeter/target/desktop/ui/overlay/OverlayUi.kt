@@ -50,10 +50,50 @@ fun OverlayUi(
     val spacing = (appearance.tileSpacing * scale).dp
     val horizontal = overlaySettings.isHorizontal
 
+    // Mini mode is a real compact bar: a small, fixed set of readings in one
+    // row, without a header, dividers or graphs. The full appearance model is
+    // left untouched so switching back restores every user choice.
+    val miniAppearance = if (appearance.miniMode) {
+        appearance.copy(
+            showHeader = false,
+            dividerEnabled = false,
+            graphStyle = OverlayAppearance.GraphStyle.None,
+            globalScale = appearance.globalScale * 0.85f,
+            tilePaddingHorizontal = 6,
+            tilePaddingVertical = 3,
+        )
+    } else {
+        appearance
+    }
+    val visibleMetrics = if (appearance.miniMode) {
+        val preferred = listOf("fps", "cpu_usage", "cpu_temp", "gpu_usage", "gpu_temp", "ram", "net_down")
+        metrics.filter { metric -> preferred.any { metric.id.startsWith(it) } }
+            .ifEmpty { metrics.take(4) }
+    } else {
+        metrics
+    }
+
     OverlaySurface(
         appearance = appearance,
         modifier = Modifier.padding((appearance.overlayPadding * scale).dp),
     ) {
+        if (appearance.miniMode) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(spacing),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                visibleMetrics.forEachIndexed { index, metric ->
+                    MetricTile(
+                        metric = metric,
+                        settings = overlaySettings,
+                        appearance = miniAppearance,
+                        shapeIndex = index,
+                        showTileChrome = false,
+                        modifier = Modifier.width((appearance.minTileWidth * miniAppearance.globalScale).dp),
+                    )
+                }
+            }
+        } else {
         Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
             if (appearance.showHeader) {
                 OverlayHeader(appearance)
@@ -79,6 +119,7 @@ fun OverlayUi(
                                     metric = metric,
                                     settings = overlaySettings,
                                     appearance = appearance,
+                                    shapeIndex = metrics.indexOf(metric),
                                     showTileChrome = false,
                                     modifier = Modifier.width((appearance.minTileWidth * scale).dp),
                                 )
@@ -102,6 +143,7 @@ fun OverlayUi(
                                     metric = metric,
                                     settings = overlaySettings,
                                     appearance = appearance,
+                                    shapeIndex = metrics.indexOf(metric),
                                     showTileChrome = false,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
@@ -120,6 +162,7 @@ fun OverlayUi(
                                             metric = metric,
                                             settings = overlaySettings,
                                             appearance = appearance,
+                                    shapeIndex = metrics.indexOf(metric),
                                             showTileChrome = true,
                                             modifier = Modifier.width((appearance.minTileWidth * scale).dp),
                                         )
@@ -134,6 +177,7 @@ fun OverlayUi(
                                     metric = metric,
                                     settings = overlaySettings,
                                     appearance = appearance,
+                                    shapeIndex = metrics.indexOf(metric),
                                     showTileChrome = true,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
@@ -151,6 +195,7 @@ fun OverlayUi(
                                         metric = metric,
                                         settings = overlaySettings,
                                         appearance = appearance,
+                                    shapeIndex = metrics.indexOf(metric),
                                         showTileChrome = true,
                                         modifier = Modifier.weight(1f),
                                     )
@@ -174,6 +219,7 @@ fun OverlayUi(
                                     metric = metric,
                                     settings = overlaySettings,
                                     appearance = appearance,
+                                    shapeIndex = metrics.indexOf(metric),
                                     showTileChrome = false,
                                     modifier = Modifier.width((appearance.minTileWidth * scale).dp),
                                 )
@@ -186,6 +232,7 @@ fun OverlayUi(
                                     metric = metric,
                                     settings = overlaySettings,
                                     appearance = appearance,
+                                    shapeIndex = metrics.indexOf(metric),
                                     showTileChrome = false,
                                     modifier = Modifier.fillMaxWidth(),
                                 )
@@ -195,5 +242,7 @@ fun OverlayUi(
                 }
             }
         }
+        }
     }
 }
+

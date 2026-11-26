@@ -233,6 +233,11 @@ object Localization {
         "Amber" to "كهرماني",
         "Mono" to "رمادي",
         "Daylight" to "نهاري",
+        "Rose" to "وردي",
+        "Ocean" to "محيطي",
+        "Matrix" to "ماتريكس",
+        "Frost" to "صقيعي",
+        "Vapor" to "ضبابي",
         "Accent mode" to "نمط اللون المميز",
         "Per metric" to "لكل مؤشر",
         "Uniform" to "موحّد",
@@ -322,6 +327,26 @@ object Localization {
         "GPU power" to "طاقة الرسوميات",
         "Download" to "تنزيل",
         "Upload" to "رفع",
+
+        // 1.3.0: shapes, network accuracy and capture fallback
+        "SHAPES & MERGE" to "الأشكال والدمج",
+        "Tile shape" to "شكل البطاقة",
+        "Rounded" to "مستديرة",
+        "Pill" to "حبّة",
+        "Square" to "مربعة",
+        "Cut corner" to "زاوية مقطوعة",
+        "Circle" to "دائرية",
+        "Mixed (merge)" to "مختلطة (دمج)",
+        "Merge (cycle) shapes per tile" to "تناوب الأشكال بين البطاقات",
+        "Mini mode (compact bar)" to "الوضع المصغّر (شريط مدمج)",
+        "Tile opacity" to "شفافية البطاقة",
+        "NETWORK (ACCURACY)" to "الشبكة (الدقة)",
+        "Auto-select highest-throughput interface" to "اختيار المنفذ الأعلى تلقائيًا",
+        "Smoothing" to "التنعيم",
+        "Show monitor refresh rate when FPS unavailable" to "عرض معدل تحديث الشاشة عند غياب الإطارات",
+        "VIDEO & DESKTOP CAPTURE" to "التقاط الفيديو وسطح المكتب",
+        "To measure video or desktop frames, pick chrome.exe, msedge.exe or dwm.exe from Monitored app in the Stats tab." to
+            "لقياس إطارات الفيديو أو سطح المكتب، اختر chrome.exe أو msedge.exe أو dwm.exe من «التطبيق المراقب» في تبويب الإحصائيات.",
     )
 }
 

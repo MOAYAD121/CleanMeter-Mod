@@ -80,6 +80,27 @@ data class OverlayAppearance(
     val graphStyle: GraphStyle = GraphStyle.Area,
     val graphWidth: Int = 64,
     val graphHeight: Int = 22,
+
+    // ---- New: shapes & merge ------------------------------------------
+    val tileShape: TileShape = TileShape.Rounded,
+    val mixedTileShapes: Boolean = false,
+
+    // ---- New: network accuracy ----------------------------------------
+    val networkAutoInterface: Boolean = true,
+    val networkSmoothing: Float = 0.35f,
+
+    // ---- New: frame capture fallback ----------------------------------
+    val showMonitorRefreshRate: Boolean = false,
+
+    // ---- New: modes ---------------------------------------------------
+    val miniMode: Boolean = false,
+    val showExtraMetrics: Boolean = false,
+    val showLowFps: Boolean = false,
+    val perTileOpacity: Float = 1f,
+    val autoHideWhenIdle: Boolean = false,
+    val soundAlerts: Boolean = false,
+    val alertFpsThreshold: Int = 30,
+    val alertTempThreshold: Int = 85,
 ) {
     @Serializable
     @Immutable
@@ -115,6 +136,10 @@ data class OverlayAppearance(
 
     @Serializable
     @Immutable
+    enum class TileShape { Rounded, Pill, Square, CutCorner, Circle, Mixed }
+
+    @Serializable
+    @Immutable
     enum class ThemePreset(val label: String) {
         Midnight("Midnight"),
         Neon("Neon"),
@@ -123,7 +148,12 @@ data class OverlayAppearance(
         Cyberpunk("Cyberpunk"),
         Amber("Amber"),
         Mono("Mono"),
-        Daylight("Daylight")
+        Daylight("Daylight"),
+        Rose("Rose"),
+        Ocean("Ocean"),
+        Matrix("Matrix"),
+        Frost("Frost"),
+        Vapor("Vapor")
     }
 
     /**
@@ -288,6 +318,106 @@ data class OverlayAppearance(
             ramColor = 0xFF1565C0,
             netColor = 0xFF2E7D32,
             tileFillColor = 0x0D000000,
+            backgroundStyle = BackgroundStyle.Gradient,
+        )
+
+        ThemePreset.Rose -> copy(
+            accentColor = 0xFFFF5B92,
+            backgroundColor = 0xF21A0B14,
+            backgroundAccentColor = 0xF22A1020,
+            textColor = 0xFFFFF4F7,
+            labelColor = 0xFFD39BAA,
+            unitColor = 0xFFFFD9E3,
+            borderColor = 0x66FF5B92,
+            goodColor = 0xFF62D68A,
+            warningColor = 0xFFFFC857,
+            criticalColor = 0xFFFF5C5C,
+            fpsColor = 0xFFFF5B92,
+            cpuColor = 0xFFFF8FB8,
+            gpuColor = 0xFFFFC857,
+            ramColor = 0xFFB18CFF,
+            netColor = 0xFF62D68A,
+            tileFillColor = 0x20FF5B92,
+            backgroundStyle = BackgroundStyle.Gradient,
+        )
+
+        ThemePreset.Ocean -> copy(
+            accentColor = 0xFF38BDF8,
+            backgroundColor = 0xF2081723,
+            backgroundAccentColor = 0xF20F2A3D,
+            textColor = 0xFFF0F9FF,
+            labelColor = 0xFF8AA9BF,
+            unitColor = 0xFFC7E6F7,
+            borderColor = 0x5538BDF8,
+            goodColor = 0xFF34D399,
+            warningColor = 0xFFFBBF24,
+            criticalColor = 0xFFFB7185,
+            fpsColor = 0xFF38BDF8,
+            cpuColor = 0xFF818CF8,
+            gpuColor = 0xFFFBBF24,
+            ramColor = 0xFF22D3EE,
+            netColor = 0xFF34D399,
+            tileFillColor = 0x1438BDF8,
+            backgroundStyle = BackgroundStyle.Gradient,
+        )
+
+        ThemePreset.Matrix -> copy(
+            accentColor = 0xFF39FF14,
+            backgroundColor = 0xF2040A04,
+            backgroundAccentColor = 0xF20A160A,
+            textColor = 0xFFD6FFD0,
+            labelColor = 0xFF7FA878,
+            unitColor = 0xFFB6FFAE,
+            borderColor = 0x5539FF14,
+            goodColor = 0xFF39FF14,
+            warningColor = 0xFFE8FF4A,
+            criticalColor = 0xFFFF5C5C,
+            fpsColor = 0xFF39FF14,
+            cpuColor = 0xFF9DFF4A,
+            gpuColor = 0xFFE8FF4A,
+            ramColor = 0xFF4AFFC3,
+            netColor = 0xFF39FF14,
+            tileFillColor = 0x1A39FF14,
+            backgroundStyle = BackgroundStyle.Solid,
+        )
+
+        ThemePreset.Frost -> copy(
+            accentColor = 0xFF67E8F9,
+            backgroundColor = 0xF2EAF6FF,
+            backgroundAccentColor = 0xF2D8ECF8,
+            textColor = 0xFF083344,
+            labelColor = 0xFF5C8394,
+            unitColor = 0xFF155E75,
+            borderColor = 0x3367E8F9,
+            goodColor = 0xFF10B981,
+            warningColor = 0xFFD97706,
+            criticalColor = 0xFFE11D48,
+            fpsColor = 0xFF0891B2,
+            cpuColor = 0xFF6366F1,
+            gpuColor = 0xFFD97706,
+            ramColor = 0xFF0284C7,
+            netColor = 0xFF059669,
+            tileFillColor = 0x0D67E8F9,
+            backgroundStyle = BackgroundStyle.Glass,
+        )
+
+        ThemePreset.Vapor -> copy(
+            accentColor = 0xFFC084FC,
+            backgroundColor = 0xF2140B24,
+            backgroundAccentColor = 0xF2261240,
+            textColor = 0xFFF5F0FF,
+            labelColor = 0xFFB8A3D9,
+            unitColor = 0xFFE4D7FF,
+            borderColor = 0x66C084FC,
+            goodColor = 0xFF67E8F9,
+            warningColor = 0xFFF472B6,
+            criticalColor = 0xFFFB7185,
+            fpsColor = 0xFFC084FC,
+            cpuColor = 0xFFF472B6,
+            gpuColor = 0xFF67E8F9,
+            ramColor = 0xFF818CF8,
+            netColor = 0xFF67E8F9,
+            tileFillColor = 0x20C084FC,
             backgroundStyle = BackgroundStyle.Gradient,
         )
     }

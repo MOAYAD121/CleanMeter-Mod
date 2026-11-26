@@ -207,6 +207,58 @@ fun CustomizeUi(
         }
     }
 
+    Section(title = tr("SHAPES & MERGE")) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            ChoiceRow(
+                title = tr("Tile shape"),
+                options = OverlayAppearance.TileShape.entries,
+                selected = appearance.tileShape,
+                label = {
+                    when (it) {
+                        OverlayAppearance.TileShape.Rounded -> tr("Rounded")
+                        OverlayAppearance.TileShape.Pill -> tr("Pill")
+                        OverlayAppearance.TileShape.Square -> tr("Square")
+                        OverlayAppearance.TileShape.CutCorner -> tr("Cut corner")
+                        OverlayAppearance.TileShape.Circle -> tr("Circle")
+                        OverlayAppearance.TileShape.Mixed -> tr("Mixed (merge)")
+                    }
+                },
+                onSelect = { onAppearanceChange(appearance.copy(tileShape = it)) },
+            )
+            ToggleOption(tr("Merge (cycle) shapes per tile"), appearance.mixedTileShapes) {
+                onAppearanceChange(appearance.copy(mixedTileShapes = it))
+            }
+            ToggleOption(tr("Mini mode (compact bar)"), appearance.miniMode) {
+                onAppearanceChange(appearance.copy(miniMode = it))
+            }
+            NumericSlider(
+                title = tr("Tile opacity"),
+                value = appearance.perTileOpacity,
+                range = 0.1f..1f,
+                steps = 17,
+                format = { String.format(Locale.US, "%.2f", it) },
+            ) { onAppearanceChange(appearance.copy(perTileOpacity = it)) }
+        }
+    }
+
+    Section(title = tr("NETWORK (ACCURACY)")) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            ToggleOption(tr("Auto-select highest-throughput interface"), appearance.networkAutoInterface) {
+                onAppearanceChange(appearance.copy(networkAutoInterface = it))
+            }
+            NumericSlider(
+                title = tr("Smoothing"),
+                value = appearance.networkSmoothing,
+                range = 0f..0.9f,
+                steps = 17,
+                format = { String.format(Locale.US, "%.2f", it) },
+            ) { onAppearanceChange(appearance.copy(networkSmoothing = it)) }
+            ToggleOption(tr("Show monitor refresh rate when FPS unavailable"), appearance.showMonitorRefreshRate) {
+                onAppearanceChange(appearance.copy(showMonitorRefreshRate = it))
+            }
+        }
+    }
+
     Section(title = tr("LAYOUT & SIZE")) {
         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
             ChoiceRow(
