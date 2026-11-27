@@ -51,11 +51,15 @@ import java.net.InetAddress;
 import java.text.SimpleDateFormat;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * The floating performance panel, rebuilt as a fully customizable overlay.
@@ -81,12 +85,17 @@ public class PerfOverlay extends Service {
 
     private static final int MUTED_FALLBACK = 0xFF8FA3BF;
 
+    /** Compact mode keeps only the readings that fit in a narrow bar. */
+    private static final Set<String> MINI_METRICS = Collections.unmodifiableSet(
+            new HashSet<>(Arrays.asList("fps", "cpu_load", "cpu_temp", "ram", "down", "up")));
+
     private WindowManager windowManager;
     private WindowManager.LayoutParams params;
     private LinearLayout panel;
     private LinearLayout tileContainer;
     private TextView sourceValue;
     private TextView clockValue;
+    private TextView dateValue;
     private TextView sessionValue;
 
     private OverlayConfig config;
@@ -441,6 +450,7 @@ public class PerfOverlay extends Service {
         // reference from a removed panel from being reused by accident.
         tileContainer = null;
         clockValue = null;
+        dateValue = null;
         sessionValue = null;
         sourceValue = null;
     }
@@ -489,6 +499,17 @@ public class PerfOverlay extends Service {
                     LinearLayout.LayoutParams.WRAP_CONTENT);
             sessionParams.setMarginStart(dp(6));
             header.addView(sessionValue, sessionParams);
+        }
+
+        if (config.showDate) {
+            dateValue = label("--/--", Math.max(8, config.labelFontSize - 1),
+                    config.labelColor, false);
+            dateValue.setTypeface(config.monospace ? Fonts.mono(this) : Fonts.regular(this));
+            LinearLayout.LayoutParams dateParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT);
+            dateParams.setMarginStart(dp(6));
+            header.addView(dateValue, dateParams);
         }
 
         if (config.showClock) {
@@ -546,12 +567,13 @@ public class PerfOverlay extends Service {
         LinearLayout row = null;
         int inRow = 0;
         for (String id : OverlayConfig.METRICS) {
-            if (!config.metricEnabled(id)) {
+            if (!config.metricEnabled(id) || (config.miniMode && !MINI_METRICS.contains(id))) {
                 continue;
             }
             Metric seed = seedMetric(id);
             histories.put(id, new ArrayDeque<>());
-            Tile tile = new Tile(seed, chrome, forceInline);
+            Tile tile = new Tile(seed, chrome && !config.miniMode,
+                    forceInline || config.miniMode);
             tiles.put(id, tile);
 
             if (inRow == 0) {
@@ -609,7 +631,7 @@ public class PerfOverlay extends Service {
     private GradientDrawable surfaceBackground() {
         GradientDrawable drawable = new GradientDrawable();
         drawable.setShape(GradientDrawable.RECTANGLE);
-        drawable.setCornerRadius(config.scaled(config.cornerRadius));
+        applyTileShape(drawable, config.scaled(config.cornerRadius));
         String style = config.backgroundStyle;
         int first = config.backgroundColor;
         int second = config.backgroundAccentColor;
@@ -642,12 +664,29 @@ public class PerfOverlay extends Service {
         }
     }
 
+    /** Applies the selected tile shape to a drawable. */
+    private void applyTileShape(GradientDrawable drawable, int radius) {
+        String shape = config.tileShape == null ? "" : config.tileShape;
+        if ("pill".equals(shape)) {
+            drawable.setCornerRadius(Math.max(dp(2), radius));
+        } else if ("square".equals(shape)) {
+            drawable.setCornerRadius(0);
+        } else if ("cut".equals(shape)) {
+            float r = Math.max(dp(2), radius);
+            drawable.setCornerRadii(new float[]{r, r, 0f, 0f, r, r, 0f, 0f});
+        } else {
+            drawable.setCornerRadius(radius);
+        }
+    }
+
     private GradientDrawable tileBackground() {
         int fill = config.tileFillColor;
+        float tileAlpha = Math.max(0.1f, Math.min(1f, config.perTileOpacity / 100f));
+        fill = withAlpha(fill, alphaOf(fill) / 255f * tileAlpha);
         int bottom = withAlpha(fill, alphaOf(fill) / 255f * 0.45f);
         GradientDrawable drawable = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM, new int[]{fill, bottom});
-        drawable.setCornerRadius(Math.max(dp(2),
+        applyTileShape(drawable, Math.max(dp(2),
                 Math.round(config.scaled(config.cornerRadius) * 0.65f)));
         if (config.border && config.borderWidth > 0) {
             drawable.setStroke(Math.max(1, Math.round(config.scaled(config.borderWidth) * 0.6f)),
@@ -798,7 +837,11 @@ public class PerfOverlay extends Service {
 
             long now = System.currentTimeMillis();
             if (clockValue != null) {
-                clockValue.setText(new SimpleDateFormat("HH:mm:ss", Locale.US).format(new Date(now)));
+                clockValue.setText(new SimpleDateFormat(config.clock24h
+                        ? "HH:mm:ss" : "hh:mm:ss a", Locale.US).format(new Date(now)));
+            }
+            if (dateValue != null) {
+                dateValue.setText(new SimpleDateFormat("dd/MM", Locale.US).format(new Date(now)));
             }
             if (sessionValue != null) {
                 // Monotonic clock: changing the wall clock or a DST switch must
@@ -1600,6 +1643,7 @@ public class PerfOverlay extends Service {
 
             root = new LinearLayout(PerfOverlay.this);
             root.setOrientation(LinearLayout.VERTICAL);
+            root.setAlpha(Math.max(0.15f, Math.min(1f, config.perTileOpacity / 100f)));
             if (chrome) {
                 root.setBackground(tileBackground());
                 root.setPadding(
@@ -1730,15 +1774,45 @@ public class PerfOverlay extends Service {
         }
 
         void update(Metric metric) {
+            if (config.hideUnknown && "—".equals(metric.value)) {
+                root.setVisibility(View.GONE);
+                return;
+            }
+            root.setVisibility(View.VISIBLE);
+
             label.setText(metric.label);
             value.setText(metric.value);
             unit.setText(metric.unit);
             unit.setVisibility(config.showUnits && metric.unit != null
                     && !metric.unit.isEmpty() ? View.VISIBLE : View.GONE);
 
-            boolean showSecondary = config.showUsedTotal && metric.secondary != null
-                    && !metric.secondary.isEmpty();
-            secondary.setText(showSecondary ? metric.secondary : "");
+            double reading = numberOf(metric.value);
+            int valueColor = config.textColor;
+            if (config.lowFpsAlert && "fps".equals(id) && reading > 0
+                    && reading < config.alertFpsThreshold) {
+                valueColor = config.criticalColor;
+            } else if (config.highlightBreaches && reading > config.alertTempThreshold
+                    && (id.startsWith("cpu_temp") || id.startsWith("battery_temp"))) {
+                valueColor = config.criticalColor;
+            }
+            value.setTextColor(valueColor);
+
+            String extra = metric.secondary;
+            if (config.showFpsAverage && "fps".equals(id) && history.size() >= 3) {
+                double sum = 0;
+                List<Float> sorted = new ArrayList<>(history);
+                Collections.sort(sorted);
+                for (float sample : sorted) {
+                    if (!Float.isNaN(sample)) sum += sample;
+                }
+                int low = Math.max(0, (int) ((sorted.size() - 1) * 0.01));
+                extra = s("avg", "متوسط") + " " + Math.round(sum / sorted.size())
+                        + " · 1% " + Math.round(sorted.get(low));
+            }
+            boolean showSecondary = (config.showUsedTotal ||
+                    (config.showFpsAverage && "fps".equals(id)))
+                    && extra != null && !extra.isEmpty();
+            secondary.setText(showSecondary ? extra : "");
             secondary.setVisibility(showSecondary ? View.VISIBLE : View.GONE);
 
             accent = resolveColor(metric);
@@ -1991,6 +2065,21 @@ public class PerfOverlay extends Service {
     /** dp (already multiplied by the user scale) to pixels. */
     private int px(float dp) {
         return Math.round(dp * getResources().getDisplayMetrics().density);
+    }
+
+    /** Parses a displayed numeric reading; unavailable values become NaN. */
+    private static double numberOf(String text) {
+        if (text == null || text.isEmpty()) return Double.NaN;
+        StringBuilder cleaned = new StringBuilder();
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if ((c >= '0' && c <= '9') || c == '.' || c == '-') cleaned.append(c);
+        }
+        try {
+            return Double.parseDouble(cleaned.toString());
+        } catch (NumberFormatException ignored) {
+            return Double.NaN;
+        }
     }
 
     private static int alphaOf(int color) {

@@ -101,6 +101,35 @@ data class OverlayAppearance(
     val soundAlerts: Boolean = false,
     val alertFpsThreshold: Int = 30,
     val alertTempThreshold: Int = 85,
+
+    // ---- Added in 1.4.0 -------------------------------------------------
+    /** Tint a reading red when it crosses its FPS/temperature alert limit. */
+    val highlightBreaches: Boolean = false,
+    /** Show average FPS and the 1% low under the FPS value. */
+    val showFpsAverage: Boolean = false,
+    /** Show the current frame time beside the FPS value. */
+    val showFrametimeInline: Boolean = false,
+    val clock24h: Boolean = true,
+    val showDate: Boolean = false,
+    /** Replaces the fixed "CLEAN METER" header text. */
+    val headerTitle: String = "CLEAN METER",
+    val labelAlign: TextAlign = TextAlign.Start,
+    val valueAlign: TextAlign = TextAlign.Start,
+    val metricOrder: MetricOrder = MetricOrder.Default,
+    /** Drop tiles whose reading is unavailable ("—"). */
+    val hideUnknown: Boolean = false,
+    /** Network rates in Mbit/s instead of MB/s. */
+    val networkBits: Boolean = false,
+    /** Total received / sent bytes shown under the network rates. */
+    val showTotals: Boolean = false,
+    /** Smooth each sparkline point with an EMA. 0 disables it. */
+    val graphSmoothing: Float = 0f,
+    /** Draw graph bars from zero instead of from the lowest point. */
+    val graphBaseline: Boolean = false,
+    /** Follow the maximum observed value instead of a fixed ceiling. */
+    val graphAutoScale: Boolean = true,
+    val showFanSensor: Boolean = false,
+    val showCpuClock: Boolean = false,
 ) {
     @Serializable
     @Immutable
@@ -137,6 +166,15 @@ data class OverlayAppearance(
     @Serializable
     @Immutable
     enum class TileShape { Rounded, Pill, Square, CutCorner, Circle, Mixed }
+
+    /** Simple alignment used by labels and values; mirrors Compose TextAlign. */
+    @Serializable
+    @Immutable
+    enum class TextAlign { Start, Center, End }
+
+    @Serializable
+    @Immutable
+    enum class MetricOrder { Default, Alphabetical, Reverse }
 
     @Serializable
     @Immutable

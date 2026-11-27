@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -56,6 +57,14 @@ import kotlinx.coroutines.delay
 import kotlin.math.max
 
 private val ClockFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm:ss")
+private val Clock12Formatter: DateTimeFormatter = DateTimeFormatter.ofPattern("hh:mm:ss a", java.util.Locale.US)
+private val DateFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("dd/MM")
+
+private fun OverlayAppearance.TextAlign.asCompose(): TextAlign = when (this) {
+    OverlayAppearance.TextAlign.Start -> TextAlign.Start
+    OverlayAppearance.TextAlign.Center -> TextAlign.Center
+    OverlayAppearance.TextAlign.End -> TextAlign.End
+}
 
 @Composable
 fun OverlaySurface(
@@ -133,7 +142,11 @@ fun overlayShape(appearance: OverlayAppearance, index: Int = 0): Shape {
 }
 
 @Composable
-fun OverlayHeader(appearance: OverlayAppearance, modifier: Modifier = Modifier) {
+fun OverlayHeader(
+    appearance: OverlayAppearance,
+    lowFps: Boolean = false,
+    modifier: Modifier = Modifier,
+) {
     var now by remember { mutableStateOf(LocalTime.now()) }
     val startedAt = remember { System.currentTimeMillis() }
 
@@ -160,12 +173,22 @@ fun OverlayHeader(appearance: OverlayAppearance, modifier: Modifier = Modifier) 
                 .background(appearance.accentColor.asColor(), RoundedCornerShape(50))
         )
         Text(
-            text = "CLEAN METER",
+            text = appearance.headerTitle.ifBlank { "CLEAN METER" },
             color = appearance.labelColor.asColor(),
             fontSize = (appearance.labelFontSize * scale).sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.4.sp,
+            maxLines = 1,
         )
+        if (lowFps) {
+            Text(
+                text = "LOW FPS",
+                color = appearance.criticalColor.asColor(),
+                fontSize = (appearance.labelFontSize * scale).sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+            )
+        }
         Spacer(modifier = Modifier.weight(1f))
         if (appearance.showSessionTime) {
             Text(
@@ -175,9 +198,17 @@ fun OverlayHeader(appearance: OverlayAppearance, modifier: Modifier = Modifier) 
                 fontFamily = if (appearance.monospaceNumbers) FontFamily.Monospace else FontFamily.Default,
             )
         }
+        if (appearance.showDate) {
+            Text(
+                text = DateFormatter.format(java.time.LocalDate.now()),
+                color = appearance.labelColor.asColor(),
+                fontSize = (appearance.labelFontSize * scale).sp,
+                fontFamily = if (appearance.monospaceNumbers) FontFamily.Monospace else FontFamily.Default,
+            )
+        }
         if (appearance.showClock) {
             Text(
-                text = now.format(ClockFormatter),
+                text = if (appearance.clock24h) now.format(ClockFormatter) else now.format(Clock12Formatter),
                 color = appearance.unitColor.asColor(),
                 fontSize = (appearance.labelFontSize * scale).sp,
                 fontFamily = if (appearance.monospaceNumbers) FontFamily.Monospace else FontFamily.Default,
@@ -211,10 +242,12 @@ fun MetricTile(
     }
 
     val valueStyle = TextStyle(
-        color = appearance.textColor.asColor(),
+        color = if (metric.breached) appearance.criticalColor.asColor()
+        else appearance.textColor.asColor(),
         fontSize = (appearance.valueFontSize * scale).sp,
         lineHeight = (appearance.valueFontSize * scale * 1.2f).sp,
         fontWeight = appearance.valueWeight.asFontWeight(),
+        textAlign = appearance.valueAlign.asCompose(),
         fontFamily = if (appearance.monospaceNumbers) FontFamily.Monospace else FontFamily.Default,
         shadow = if (appearance.valueGlow) {
             Shadow(color = accent.copy(alpha = 0.65f), blurRadius = 10f)
@@ -296,7 +329,11 @@ fun MetricTile(
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.Start,
+            horizontalArrangement = when (appearance.valueAlign) {
+                OverlayAppearance.TextAlign.Start -> Arrangement.Start
+                OverlayAppearance.TextAlign.Center -> Arrangement.Center
+                OverlayAppearance.TextAlign.End -> Arrangement.End
+            },
         ) {
             if (
                 appearance.showLabels &&
@@ -365,6 +402,9 @@ fun MetricTile(
                 maxValue = metric.graphMax,
                 width = (appearance.graphWidth * scale).dp,
                 height = (appearance.graphHeight * scale).dp,
+                smoothing = appearance.graphSmoothing,
+                baseline = appearance.graphBaseline,
+                autoScale = appearance.graphAutoScale,
             )
         }
     }
@@ -402,6 +442,7 @@ private fun LabelRow(
                 fontSize = (appearance.labelFontSize * scale).sp,
                 lineHeight = (appearance.labelFontSize * scale * 1.2f).sp,
                 fontWeight = FontWeight.Medium,
+                textAlign = appearance.labelAlign.asCompose(),
                 // Letter spacing breaks the joining of Arabic letters.
                 letterSpacing = if (isArabic) 0.sp else 0.6.sp,
                 maxLines = 1,
@@ -477,16 +518,28 @@ private fun Sparkline(
     maxValue: Float?,
     width: Dp,
     height: Dp,
+    smoothing: Float = 0f,
+    baseline: Boolean = false,
+    autoScale: Boolean = true,
 ) {
     Canvas(modifier = Modifier.width(width).height(height)) {
         if (points.size < 2) return@Canvas
-        val top = maxValue?.takeIf { it > 0f } ?: max(1f, points.max())
-        val stepX = size.width / (points.size - 1).coerceAtLeast(1)
+        val alpha = (1f - smoothing.coerceIn(0f, 0.9f))
+        val smoothed = mutableListOf<Float>()
+        points.forEachIndexed { index, value ->
+            val previous = if (index == 0) value else smoothed[index - 1]
+            smoothed += previous * (1f - alpha) + value * alpha
+        }
+        val ceiling = if (autoScale) maxValue else maxValue ?: 100f
+        val top = ceiling?.takeIf { it > 0f } ?: max(1f, smoothed.max())
+        val bottom = if (baseline) 0f else (smoothed.minOrNull() ?: 0f).coerceAtLeast(0f)
+        val span = (top - bottom).coerceAtLeast(1f)
+        val stepX = size.width / (smoothed.size - 1).coerceAtLeast(1)
         val pad = 2f
 
         fun point(index: Int): Offset {
             val x = index * stepX
-            val normalized = (points[index] / top).coerceIn(0f, 1f)
+            val normalized = ((smoothed[index] - bottom) / span).coerceIn(0f, 1f)
             val y = size.height - pad - normalized * (size.height - pad * 2)
             return Offset(x, y)
         }
@@ -494,7 +547,7 @@ private fun Sparkline(
         when (style) {
             OverlayAppearance.GraphStyle.Line -> {
                 val path = Path()
-                points.indices.forEach { index ->
+                smoothed.indices.forEach { index ->
                     val p = point(index)
                     if (index == 0) path.moveTo(p.x, p.y) else path.lineTo(p.x, p.y)
                 }
@@ -504,7 +557,7 @@ private fun Sparkline(
             OverlayAppearance.GraphStyle.Area -> {
                 val path = Path()
                 path.moveTo(0f, size.height)
-                points.indices.forEach { index ->
+                smoothed.indices.forEach { index ->
                     val p = point(index)
                     path.lineTo(p.x, p.y)
                 }
@@ -517,7 +570,7 @@ private fun Sparkline(
                     )
                 )
                 val line = Path()
-                points.indices.forEach { index ->
+                smoothed.indices.forEach { index ->
                     val p = point(index)
                     if (index == 0) line.moveTo(p.x, p.y) else line.lineTo(p.x, p.y)
                 }
@@ -525,8 +578,8 @@ private fun Sparkline(
             }
 
             OverlayAppearance.GraphStyle.Bars -> {
-                val barWidth = size.width / points.size
-                points.indices.forEach { index ->
+                val barWidth = size.width / smoothed.size
+                smoothed.indices.forEach { index ->
                     val p = point(index)
                     drawRoundRect(
                         color = color.copy(alpha = 0.75f),

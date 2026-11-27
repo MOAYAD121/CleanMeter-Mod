@@ -24,7 +24,8 @@ final class OverlayConfig {
     // ---- Theme presets -------------------------------------------------
     static final String[] PRESETS = {
             "midnight", "neon", "ember", "forest",
-            "cyberpunk", "amber", "mono", "daylight"
+            "cyberpunk", "amber", "mono", "daylight",
+            "rose", "ocean", "matrix", "frost", "vapor"
     };
 
     // ---- Option ids ----------------------------------------------------
@@ -36,6 +37,7 @@ final class OverlayConfig {
     static final String[] LABEL_POSITIONS = {"top", "inline"};
     static final String[] PROGRESS_TYPES = {"circular", "bar", "none"};
     static final String[] GRAPH_STYLES = {"line", "area", "bars", "none"};
+    static final String[] TILE_SHAPES = {"rounded", "pill", "square", "cut"};
     static final String[] ORIENTATIONS = {"auto", "vertical", "horizontal"};
     static final String[] GRADIENT_DIRECTIONS = {"vertical", "horizontal", "diagonal"};
     static final String[] TEMPERATURE_UNITS = {"c", "f"};
@@ -156,6 +158,19 @@ final class OverlayConfig {
     String temperatureUnit = "c";
     boolean bits = false;
 
+    // ---- Added in 1.4.0 ------------------------------------------------
+    String tileShape = "rounded";
+    boolean miniMode = false;
+    int perTileOpacity = 100;
+    boolean clock24h = true;
+    boolean showDate = false;
+    boolean lowFpsAlert = false;
+    boolean highlightBreaches = false;
+    boolean hideUnknown = false;
+    boolean showFpsAverage = false;
+    int alertFpsThreshold = 30;
+    int alertTempThreshold = 85;
+
     private final Set<String> enabledMetrics = new LinkedHashSet<>();
 
     /**
@@ -252,6 +267,18 @@ final class OverlayConfig {
         c.temperatureUnit = p.getString(PREFIX + "temperature_unit", c.temperatureUnit);
         c.bits = p.getBoolean(PREFIX + "bits", c.bits);
 
+        c.tileShape = p.getString(PREFIX + "tile_shape", c.tileShape);
+        c.miniMode = p.getBoolean(PREFIX + "mini_mode", c.miniMode);
+        c.perTileOpacity = p.getInt(PREFIX + "per_tile_opacity", c.perTileOpacity);
+        c.clock24h = p.getBoolean(PREFIX + "clock24h", c.clock24h);
+        c.showDate = p.getBoolean(PREFIX + "show_date", c.showDate);
+        c.lowFpsAlert = p.getBoolean(PREFIX + "low_fps_alert", c.lowFpsAlert);
+        c.highlightBreaches = p.getBoolean(PREFIX + "highlight_breaches", c.highlightBreaches);
+        c.hideUnknown = p.getBoolean(PREFIX + "hide_unknown", c.hideUnknown);
+        c.showFpsAverage = p.getBoolean(PREFIX + "show_fps_average", c.showFpsAverage);
+        c.alertFpsThreshold = p.getInt(PREFIX + "alert_fps_threshold", c.alertFpsThreshold);
+        c.alertTempThreshold = p.getInt(PREFIX + "alert_temp_threshold", c.alertTempThreshold);
+
         for (String id : METRICS) {
             if (p.getBoolean(PREFIX + "metric_" + id, isDefaultMetric(id))) {
                 c.enabledMetrics.add(id);
@@ -338,6 +365,18 @@ final class OverlayConfig {
         e.putString(PREFIX + "temperature_unit", temperatureUnit);
         e.putBoolean(PREFIX + "bits", bits);
 
+        e.putString(PREFIX + "tile_shape", tileShape);
+        e.putBoolean(PREFIX + "mini_mode", miniMode);
+        e.putInt(PREFIX + "per_tile_opacity", perTileOpacity);
+        e.putBoolean(PREFIX + "clock24h", clock24h);
+        e.putBoolean(PREFIX + "show_date", showDate);
+        e.putBoolean(PREFIX + "low_fps_alert", lowFpsAlert);
+        e.putBoolean(PREFIX + "highlight_breaches", highlightBreaches);
+        e.putBoolean(PREFIX + "hide_unknown", hideUnknown);
+        e.putBoolean(PREFIX + "show_fps_average", showFpsAverage);
+        e.putInt(PREFIX + "alert_fps_threshold", alertFpsThreshold);
+        e.putInt(PREFIX + "alert_temp_threshold", alertTempThreshold);
+
         for (String id : METRICS) {
             e.putBoolean(PREFIX + "metric_" + id, enabledMetrics.contains(id));
         }
@@ -411,6 +450,41 @@ final class OverlayConfig {
                         0xFF2A3644, 0x33000000, 0xFF1A8F4C, 0xFFB77900, 0xFFC62828,
                         0xFF0E7C66, 0xFF6A3FC4, 0xFFB77900, 0xFF1565C0, 0xFF2E7D32,
                         0x0D000000);
+                backgroundStyle = "gradient";
+                break;
+            case "rose":
+                set(0xFFFF5B92, 0xF21A0B14, 0xF22A1020, 0xFFFFF4F7, 0xFFD39BAA,
+                        0xFFFFD9E3, 0x66FF5B92, 0xFF62D68A, 0xFFFFC857, 0xFFFF5C5C,
+                        0xFFFF5B92, 0xFFFF8FB8, 0xFFFFC857, 0xFFB18CFF, 0xFF62D68A,
+                        0x20FF5B92);
+                backgroundStyle = "gradient";
+                break;
+            case "ocean":
+                set(0xFF38BDF8, 0xF2081723, 0xF20F2A3D, 0xFFF0F9FF, 0xFF8AA9BF,
+                        0xFFC7E6F7, 0x5538BDF8, 0xFF34D399, 0xFFFBBF24, 0xFFFB7185,
+                        0xFF38BDF8, 0xFF818CF8, 0xFFFBBF24, 0xFF22D3EE, 0xFF34D399,
+                        0x1438BDF8);
+                backgroundStyle = "gradient";
+                break;
+            case "matrix":
+                set(0xFF39FF14, 0xF2040A04, 0xF20A160A, 0xFFD6FFD0, 0xFF7FA878,
+                        0xFFB6FFAE, 0x5539FF14, 0xFF39FF14, 0xFFE8FF4A, 0xFFFF5C5C,
+                        0xFF39FF14, 0xFF9DFF4A, 0xFFE8FF4A, 0xFF4AFFC3, 0xFF39FF14,
+                        0x1A39FF14);
+                backgroundStyle = "solid";
+                break;
+            case "frost":
+                set(0xFF67E8F9, 0xF2EAF6FF, 0xF2D8ECF8, 0xFF083344, 0xFF5C8394,
+                        0xFF155E75, 0x3367E8F9, 0xFF10B981, 0xFFD97706, 0xFFE11D48,
+                        0xFF0891B2, 0xFF6366F1, 0xFFD97706, 0xFF0284C7, 0xFF059669,
+                        0x0D67E8F9);
+                backgroundStyle = "glass";
+                break;
+            case "vapor":
+                set(0xFFC084FC, 0xF2140B24, 0xF2261240, 0xFFF5F0FF, 0xFFB8A3D9,
+                        0xFFE4D7FF, 0x66C084FC, 0xFF67E8F9, 0xFFF472B6, 0xFFFB7185,
+                        0xFFC084FC, 0xFFF472B6, 0xFF67E8F9, 0xFF818CF8, 0xFF67E8F9,
+                        0x20C084FC);
                 backgroundStyle = "gradient";
                 break;
             case "midnight":

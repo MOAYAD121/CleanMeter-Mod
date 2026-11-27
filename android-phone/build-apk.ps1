@@ -11,8 +11,8 @@
 # sources are mirrored to a temporary ASCII directory if needed.
 
 param(
-    [string]$Version = "1.3.0",
-    [int]$VersionCode = 7
+    [string]$Version = "1.4.0",
+    [int]$VersionCode = 8
 )
 
 $ErrorActionPreference = "Stop"

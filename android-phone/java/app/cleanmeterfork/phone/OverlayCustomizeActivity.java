@@ -244,8 +244,8 @@ public class OverlayCustomizeActivity extends Activity {
     private void addThemes() {
         LinearLayout card = addCard(s("Themes", "السمات"));
 
-        TextView hint = text(s("Eight palettes, the same ones as the desktop app. A preset only changes colours; your layout and sizes stay.",
-                "ثماني لوحات ألوان، نفس لوحات نسخة الكمبيوتر. السمة تغيّر الألوان فقط، وتخطيطك وأحجامك تبقى كما هي."),
+        TextView hint = text(s("Thirteen palettes, the same ones as the desktop app. A preset only changes colours; your layout and sizes stay.",
+                "ثلاثة عشر لونًا، نفس لوحات نسخة الكمبيوتر. السمة تغيّر الألوان فقط، وتخطيطك وأحجامك تبقى كما هي."),
                 11, MUTED, false);
         card.addView(hint);
 
@@ -340,6 +340,11 @@ public class OverlayCustomizeActivity extends Activity {
             case "amber": return s("Amber", "كهرمان");
             case "mono": return s("Mono", "أحادي");
             case "daylight": return s("Daylight", "نهار");
+            case "rose": return s("Rose", "وردي");
+            case "ocean": return s("Ocean", "محيطي");
+            case "matrix": return s("Matrix", "ماتريكس");
+            case "frost": return s("Frost", "صقيعي");
+            case "vapor": return s("Vapor", "ضبابي");
             default: return s("Midnight", "منتصف الليل");
         }
     }
@@ -492,6 +497,17 @@ public class OverlayCustomizeActivity extends Activity {
                 config.borderWidth, " px", value -> config.borderWidth = value);
         addSlider(card, s("Panel opacity", "شفافية اللوحة"), 30, 100,
                 config.opacity, "%", value -> config.opacity = value);
+
+        card.addView(choiceBlock(s("Tile shape", "شكل البطاقة"),
+                OverlayConfig.TILE_SHAPES, config.tileShape,
+                new String[]{s("Rounded", "مستديرة"), s("Pill", "حبّة"),
+                        s("Square", "مربعة"), s("Cut corner", "زاوية مقطوعة")},
+                value -> {
+                    config.tileShape = value;
+                    commitAndRebuild();
+                }));
+        addSlider(card, s("Tile opacity", "شفافية البطاقة"), 15, 100,
+                config.perTileOpacity, "%", value -> config.perTileOpacity = value);
 
         addSwitch(card, s("Show tile background", "إظهار خلفية البطاقات"),
                 config.tileBackground, value -> config.tileBackground = value);
@@ -664,6 +680,31 @@ public class OverlayCustomizeActivity extends Activity {
                 config.showClose, value -> config.showClose = value);
         addSwitch(card, s("Show source line", "إظهار سطر المصدر"),
                 config.showSource, value -> config.showSource = value);
+
+        addSwitch(card, s("Mini mode (compact bar)", "الوضع المصغّر (شريط مدمج)"),
+                config.miniMode, value -> {
+                    config.miniMode = value;
+                    commitAndRebuild();
+                });
+        addSwitch(card, s("24-hour clock", "ساعة 24 ساعة"),
+                config.clock24h, value -> config.clock24h = value);
+        addSwitch(card, s("Show date", "إظهار التاريخ"),
+                config.showDate, value -> {
+                    config.showDate = value;
+                    commitAndRebuild();
+                });
+        addSwitch(card, s("Low FPS warning color", "تلوين تحذيري عند انخفاض الإطارات"),
+                config.lowFpsAlert, value -> config.lowFpsAlert = value);
+        addSwitch(card, s("Highlight readings over limits", "تلوين القراءات التي تتجاوز الحدود"),
+                config.highlightBreaches, value -> config.highlightBreaches = value);
+        addSwitch(card, s("Hide unavailable readings", "إخفاء القراءات غير المتاحة"),
+                config.hideUnknown, value -> config.hideUnknown = value);
+        addSwitch(card, s("Average FPS and 1% low", "متوسط الإطارات وأقل 1%"),
+                config.showFpsAverage, value -> config.showFpsAverage = value);
+        addSlider(card, s("FPS alert limit", "حد تنبيه الإطارات"), 10, 120,
+                config.alertFpsThreshold, " fps", value -> config.alertFpsThreshold = value);
+        addSlider(card, s("Temperature alert limit", "حد تنبيه الحرارة"), 50, 110,
+                config.alertTempThreshold, " °", value -> config.alertTempThreshold = value);
 
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);

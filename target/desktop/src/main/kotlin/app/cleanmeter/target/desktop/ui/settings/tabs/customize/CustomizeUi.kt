@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -256,6 +258,55 @@ fun CustomizeUi(
             ToggleOption(tr("Show monitor refresh rate when FPS unavailable"), appearance.showMonitorRefreshRate) {
                 onAppearanceChange(appearance.copy(showMonitorRefreshRate = it))
             }
+            ToggleOption(tr("Network speed in bits"), appearance.networkBits) {
+                onAppearanceChange(appearance.copy(networkBits = it))
+            }
+            ToggleOption(tr("Show transferred totals"), appearance.showTotals) {
+                onAppearanceChange(appearance.copy(showTotals = it))
+            }
+        }
+    }
+
+    Section(title = tr("ALERTS & BEHAVIOR")) {
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            ToggleOption(tr("Auto-hide overlay when idle"), appearance.autoHideWhenIdle) {
+                onAppearanceChange(appearance.copy(autoHideWhenIdle = it))
+            }
+            ToggleOption(tr("Sound alerts"), appearance.soundAlerts) {
+                onAppearanceChange(appearance.copy(soundAlerts = it))
+            }
+            ToggleOption(tr("Highlight readings over limits"), appearance.highlightBreaches) {
+                onAppearanceChange(appearance.copy(highlightBreaches = it))
+            }
+            ToggleOption(tr("Low FPS badge in header"), appearance.showLowFps) {
+                onAppearanceChange(appearance.copy(showLowFps = it))
+            }
+            NumericSlider(
+                title = tr("FPS alert limit"),
+                value = appearance.alertFpsThreshold.toFloat(),
+                range = 10f..120f,
+                steps = 21,
+                format = { "${it.toInt()} fps" },
+            ) { onAppearanceChange(appearance.copy(alertFpsThreshold = it.toInt())) }
+            NumericSlider(
+                title = tr("Temperature alert limit"),
+                value = appearance.alertTempThreshold.toFloat(),
+                range = 50f..110f,
+                steps = 29,
+                format = { "${it.toInt()} °" },
+            ) { onAppearanceChange(appearance.copy(alertTempThreshold = it.toInt())) }
+            ToggleOption(tr("Average FPS and 1% low"), appearance.showFpsAverage) {
+                onAppearanceChange(appearance.copy(showFpsAverage = it))
+            }
+            ToggleOption(tr("Frame time beside FPS"), appearance.showFrametimeInline) {
+                onAppearanceChange(appearance.copy(showFrametimeInline = it))
+            }
+            ToggleOption(tr("CPU clock reading"), appearance.showCpuClock) {
+                onAppearanceChange(appearance.copy(showCpuClock = it))
+            }
+            ToggleOption(tr("GPU/CPU fan reading"), appearance.showFanSensor) {
+                onAppearanceChange(appearance.copy(showFanSensor = it))
+            }
         }
     }
 
@@ -316,6 +367,22 @@ fun CustomizeUi(
                 steps = 26,
                 format = { "${it.toInt()} px" },
             ) { onAppearanceChange(appearance.copy(minTileWidth = it.toInt())) }
+            ChoiceRow(
+                title = tr("Metric order"),
+                options = OverlayAppearance.MetricOrder.entries,
+                selected = appearance.metricOrder,
+                label = {
+                    when (it) {
+                        OverlayAppearance.MetricOrder.Default -> tr("Default")
+                        OverlayAppearance.MetricOrder.Alphabetical -> tr("Alphabetical")
+                        OverlayAppearance.MetricOrder.Reverse -> tr("Reversed")
+                    }
+                },
+                onSelect = { onAppearanceChange(appearance.copy(metricOrder = it)) },
+            )
+            ToggleOption(tr("Hide unavailable readings"), appearance.hideUnknown) {
+                onAppearanceChange(appearance.copy(hideUnknown = it))
+            }
         }
     }
 
@@ -367,6 +434,20 @@ fun CustomizeUi(
                 },
                 onSelect = { onAppearanceChange(appearance.copy(labelPosition = it)) },
             )
+            ChoiceRow(
+                title = tr("Label alignment"),
+                options = OverlayAppearance.TextAlign.entries,
+                selected = appearance.labelAlign,
+                label = { alignLabel(it) },
+                onSelect = { onAppearanceChange(appearance.copy(labelAlign = it)) },
+            )
+            ChoiceRow(
+                title = tr("Value alignment"),
+                options = OverlayAppearance.TextAlign.entries,
+                selected = appearance.valueAlign,
+                label = { alignLabel(it) },
+                onSelect = { onAppearanceChange(appearance.copy(valueAlign = it)) },
+            )
             ToggleOption(tr("Monospace numbers"), appearance.monospaceNumbers) {
                 onAppearanceChange(appearance.copy(monospaceNumbers = it))
             }
@@ -403,6 +484,38 @@ fun CustomizeUi(
             }
             ToggleOption(tr("Show header"), appearance.showHeader) {
                 onAppearanceChange(appearance.copy(showHeader = it))
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = tr("Header title"),
+                    color = LocalColorScheme.current.text.heading,
+                    style = LocalTypography.current.labelLMedium,
+                )
+                var title by remember(appearance.headerTitle) {
+                    mutableStateOf(appearance.headerTitle)
+                }
+                BasicTextField(
+                    value = title,
+                    onValueChange = {
+                        title = it
+                        onAppearanceChange(appearance.copy(headerTitle = it.take(32)))
+                    },
+                    singleLine = true,
+                    textStyle = LocalTypography.current.labelLMedium.copy(
+                        color = LocalColorScheme.current.text.heading,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(LocalColorScheme.current.background.surfaceSunken)
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                )
+            }
+            ToggleOption(tr("24-hour clock"), appearance.clock24h) {
+                onAppearanceChange(appearance.copy(clock24h = it))
+            }
+            ToggleOption(tr("Show date"), appearance.showDate) {
+                onAppearanceChange(appearance.copy(showDate = it))
             }
             ToggleOption(tr("Show clock"), appearance.showClock) {
                 onAppearanceChange(appearance.copy(showClock = it))
@@ -479,6 +592,19 @@ fun CustomizeUi(
                 steps = 25,
                 format = { "${it.toInt()} px" },
             ) { onAppearanceChange(appearance.copy(graphHeight = it.toInt())) }
+            NumericSlider(
+                title = tr("Graph smoothing"),
+                value = appearance.graphSmoothing,
+                range = 0f..0.9f,
+                steps = 17,
+                format = { String.format(Locale.US, "%.2f", it) },
+            ) { onAppearanceChange(appearance.copy(graphSmoothing = it)) }
+            ToggleOption(tr("Zero baseline in graphs"), appearance.graphBaseline) {
+                onAppearanceChange(appearance.copy(graphBaseline = it))
+            }
+            ToggleOption(tr("Auto-scale graphs"), appearance.graphAutoScale) {
+                onAppearanceChange(appearance.copy(graphAutoScale = it))
+            }
         }
     }
 
@@ -682,6 +808,13 @@ private fun ToggleOption(title: String, checked: Boolean, onChange: (Boolean) ->
         )
         Toggle(checked = checked, onCheckedChange = onChange)
     }
+}
+
+@Composable
+private fun alignLabel(value: OverlayAppearance.TextAlign): String = when (value) {
+    OverlayAppearance.TextAlign.Start -> tr("Start")
+    OverlayAppearance.TextAlign.Center -> tr("Center")
+    OverlayAppearance.TextAlign.End -> tr("End")
 }
 
 private fun toColor(value: Long): Color = value.asColor()

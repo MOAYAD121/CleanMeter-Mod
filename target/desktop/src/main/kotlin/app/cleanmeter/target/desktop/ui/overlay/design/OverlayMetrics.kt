@@ -44,6 +44,8 @@ data class OverlayMetric(
     val historyValue: Float? = null,
     /** Fixed top of the sparkline. Null lets the graph scale itself. */
     val graphMax: Float? = null,
+    /** True when this reading crossed the user's alert limit. */
+    val breached: Boolean = false,
 )
 
 data class Thresholds(
@@ -189,14 +191,41 @@ private fun HardwareMonitorData.networkSensor(namePart: String): HardwareMonitor
 }
 
 /** Formats a byte-per-second rate into a compact human readable pair. */
-fun formatRate(bytesPerSecond: Float): Pair<String, String> {
-    val value = bytesPerSecond.coerceAtLeast(0f)
+fun formatRate(bytesPerSecond: Float, bits: Boolean = false): Pair<String, String> {
+    val value = bytesPerSecond.coerceAtLeast(0f) * if (bits) 8f else 1f
+    val suffix = if (bits) "bit/s" else "B/s"
     return when {
-        value >= 1024f * 1024f * 1024f -> String.format(Locale.US, "%.1f", value / (1024f * 1024f * 1024f)) to "GB/s"
-        value >= 1024f * 1024f -> String.format(Locale.US, "%.1f", value / (1024f * 1024f)) to "MB/s"
-        value >= 1024f -> String.format(Locale.US, "%.0f", value / 1024f) to "KB/s"
-        else -> String.format(Locale.US, "%.0f", value) to "B/s"
+        value >= 1024f * 1024f * 1024f ->
+            String.format(Locale.US, "%.1f", value / (1024f * 1024f * 1024f)) to "G$suffix"
+        value >= 1024f * 1024f ->
+            String.format(Locale.US, "%.1f", value / (1024f * 1024f)) to "M$suffix"
+        value >= 1024f -> String.format(Locale.US, "%.0f", value / 1024f) to "K$suffix"
+        else -> String.format(Locale.US, "%.0f", value) to suffix
     }
+}
+
+/** Total-transfer sensors are reported in bytes; keep the same unit choice. */
+private fun formatTotal(bytes: Float?, bits: Boolean): String? {
+    val value = bytes?.takeIf { it > 0f } ?: return null
+    val scaled = value * if (bits) 8f else 1f
+    val suffix = if (bits) "bit" else "B"
+    return when {
+        scaled >= 1024f * 1024f * 1024f ->
+            String.format(Locale.US, "%.2f", scaled / (1024f * 1024f * 1024f)) + " G$suffix"
+        scaled >= 1024f * 1024f ->
+            String.format(Locale.US, "%.1f", scaled / (1024f * 1024f)) + " M$suffix"
+        else -> String.format(Locale.US, "%.0f", scaled / 1024f) + " K$suffix"
+    }
+}
+
+/** Average and 1% low FPS from the values observed so far in this session. */
+private fun fpsSummary(history: List<Float>, current: Int): String? {
+    val samples = history.filter { it > 0f }
+    if (samples.size < 3) return null
+    val average = samples.sum() / samples.size
+    val sorted = samples.sorted()
+    val lowIndex = ((sorted.size - 1) * 0.01f).toInt()
+    return "avg ${average.toInt()} · 1% low ${sorted[lowIndex].toInt()}"
 }
 
 private fun formatTemperature(celsius: Float, decimals: Int): String =
@@ -225,6 +254,7 @@ fun buildMetrics(
     data: HardwareMonitorData,
     settings: OverlaySettings,
     appearance: OverlayAppearance,
+    fpsHistory: List<Float> = emptyList(),
 ): List<OverlayMetric> {
     val metrics = mutableListOf<OverlayMetric>()
     val decimals = appearance.decimals.coerceIn(0, 2)
@@ -232,14 +262,22 @@ fun buildMetrics(
     // ---- FPS / frametime -------------------------------------------------
     if (settings.sensors.framerate.isEnabled) {
         val fps = data.FPS
+        val extras = buildList {
+            fpsSummary(fpsHistory, fps)?.takeIf { appearance.showFpsAverage }?.let { add(it) }
+            if (appearance.showFrametimeInline && data.Frametime > 0f) {
+                add(String.format(Locale.US, "%.1f ms", data.Frametime))
+            }
+        }.joinToString(" · ").ifBlank { null }
         metrics += OverlayMetric(
             id = "fps",
             label = tr("FPS"),
             value = if (fps > 0) "$fps" else "—",
             unit = "fps",
+            secondary = extras,
             color = appearance.fpsColor.asColor(),
             historyValue = if (fps > 0) fps.toFloat() else null,
             graphMax = fpsGraphMax(fps),
+            breached = appearance.highlightBreaches && fps > 0 && fps < appearance.alertFpsThreshold,
         )
     }
 
@@ -282,6 +320,27 @@ fun buildMetrics(
             thresholds = settings.sensors.cpuTemp.boundaries.toThresholds(),
             historyValue = celsius,
             graphMax = 100f,
+            breached = appearance.highlightBreaches && celsius != null &&
+                celsius > appearance.alertTempThreshold,
+        )
+    }
+
+    if (appearance.showCpuClock) {
+        val clockSensor = data.sensorFor(
+            HardwareMonitorData.HardwareType.Cpu,
+            HardwareMonitorData.SensorType.Clock,
+            "CPU Core", "Core", "CPU"
+        )
+        val ghz = clockSensor?.Value?.takeIf { it > 0f }?.let {
+            if (it > 1000f) it / 1000f else it / 100f
+        }
+        metrics += OverlayMetric(
+            id = "cpu_clock",
+            label = tr("CPU clock"),
+            value = ghz?.let { String.format(Locale.US, "%.2f", it) } ?: "—",
+            unit = if (ghz != null) "GHz" else "",
+            color = appearance.cpuColor.asColor(),
+            historyValue = ghz,
         )
     }
 
@@ -350,6 +409,8 @@ fun buildMetrics(
             thresholds = settings.sensors.gpuTemp.boundaries.toThresholds(),
             historyValue = celsius,
             graphMax = 100f,
+            breached = appearance.highlightBreaches && celsius != null &&
+                celsius > appearance.alertTempThreshold,
         )
     }
 
@@ -424,6 +485,20 @@ fun buildMetrics(
         )
     }
 
+    if (appearance.showFanSensor) {
+        val fanSensor = data.gpuSensor(HardwareMonitorData.SensorType.Fan, "GPU Fan", "Fan")
+            ?: data.sensorFor(HardwareMonitorData.HardwareType.Cpu, HardwareMonitorData.SensorType.Fan, "Fan")
+        val rpm = fanSensor?.Value?.takeIf { it > 0f }
+        metrics += OverlayMetric(
+            id = "fan",
+            label = tr("Fan"),
+            value = rpm?.let { String.format(Locale.US, "%.0f", it) } ?: "—",
+            unit = if (rpm != null) "RPM" else "",
+            color = appearance.gpuColor.asColor(),
+            historyValue = rpm,
+        )
+    }
+
     // ---- RAM -------------------------------------------------------------
     if (settings.sensors.ramUsage.isEnabled) {
         val used = data.RamUsage
@@ -454,14 +529,27 @@ fun buildMetrics(
             ?: data.networkSensor("Download")
     }
 
+    fun totalTransfer(direction: String): Float? = data.Sensors
+        .filter {
+            it.SensorType == HardwareMonitorData.SensorType.Data &&
+                it.Name.contains("total", true) &&
+                it.Name.contains(direction, true)
+        }
+        .maxByOrNull { it.Value }?.Value
+
     if (settings.sensors.downRate.isEnabled) {
         val rate = downSensor?.Value
-        val formatted = rate?.let { formatRate(it) }
+        val formatted = rate?.let { formatRate(it, appearance.networkBits) }
         metrics += OverlayMetric(
             id = "net_down_${downSensor?.Identifier ?: "none"}",
             label = "↓ ${tr("Download")}",
             value = formatted?.first ?: "—",
             unit = formatted?.second ?: "",
+            secondary = if (appearance.showTotals) {
+                formatTotal(totalTransfer("download"), appearance.networkBits)?.let {
+                    tr("Total") + ": " + it
+                }
+            } else null,
             color = appearance.netColor.asColor(),
             historyValue = rate,
         )
@@ -478,12 +566,17 @@ fun buildMetrics(
 
     if (settings.sensors.upRate.isEnabled) {
         val rate = upSensor?.Value
-        val formatted = rate?.let { formatRate(it) }
+        val formatted = rate?.let { formatRate(it, appearance.networkBits) }
         metrics += OverlayMetric(
             id = "net_up_${upSensor?.Identifier ?: "none"}",
             label = "↑ ${tr("Upload")}",
             value = formatted?.first ?: "—",
             unit = formatted?.second ?: "",
+            secondary = if (appearance.showTotals) {
+                formatTotal(totalTransfer("upload"), appearance.networkBits)?.let {
+                    tr("Total") + ": " + it
+                }
+            } else null,
             color = appearance.netColor.asColor(),
             historyValue = rate,
         )
