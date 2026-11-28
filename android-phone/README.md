@@ -1,4 +1,4 @@
-# CleanMeter Phone 1.4.0
+# CleanMeter Phone 1.5.0
 
 Standalone Android hardware monitor. No Gradle and no AndroidX; the only
 bundled runtime library is the optional Shizuku API (MIT).
@@ -101,7 +101,7 @@ The script mirrors the project to `%TEMP%\cleanmeter-phone-build` because
 6. `zipalign`
 7. `apksigner`
 
-Output: `dist/CleanMeterPhone-1.4.0.apk` (versionName 1.4.0, versionCode 8,
+Output: `dist/CleanMeterPhone-1.5.0.apk` (versionName 1.5.0, versionCode 9,
 minSdk 24).
 
 The first build creates `signing/cleanmeterfork.jks` (password
