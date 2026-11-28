@@ -37,7 +37,9 @@ final class OverlayConfig {
     static final String[] LABEL_POSITIONS = {"top", "inline"};
     static final String[] PROGRESS_TYPES = {"circular", "bar", "none"};
     static final String[] GRAPH_STYLES = {"line", "area", "bars", "none"};
-    static final String[] TILE_SHAPES = {"rounded", "pill", "square", "cut"};
+    static final String[] TILE_SHAPES = {"rounded", "pill", "square", "cut", "circle", "mixed"};
+    static final String[] ALIGNMENTS = {"start", "center", "end"};
+    static final String[] METRIC_ORDERS = {"default", "alphabetical", "reverse"};
     static final String[] ORIENTATIONS = {"auto", "vertical", "horizontal"};
     static final String[] GRADIENT_DIRECTIONS = {"vertical", "horizontal", "diagonal"};
     static final String[] TEMPERATURE_UNITS = {"c", "f"};
@@ -109,14 +111,15 @@ final class OverlayConfig {
     boolean divider = true;
     boolean shadow = true;
 
-    String layout = "strip";
+    // Defaults mirror the desktop overlay so a fresh install looks the same.
+    String layout = "cards";
     String density = "normal";
     float globalScale = 1f;
     int overlayPadding = 8;
     int tilePaddingH = 10;
     int tilePaddingV = 8;
     int tileSpacing = 8;
-    int minTileWidth = 160;
+    int minTileWidth = 124;
 
     int valueFontSize = 18;
     int labelFontSize = 10;
@@ -135,13 +138,13 @@ final class OverlayConfig {
     boolean showClock = true;
     boolean showSessionTime = false;
     boolean showUsedTotal = true;
-    boolean showProgress = false;
+    boolean showProgress = true;
     boolean valueGlow = false;
 
     String progressType = "circular";
     int progressSize = 24;
     int progressThickness = 3;
-    String graphStyle = "none";
+    String graphStyle = "area";
     int graphWidth = 64;
     int graphHeight = 22;
 
@@ -170,6 +173,17 @@ final class OverlayConfig {
     boolean showFpsAverage = false;
     int alertFpsThreshold = 30;
     int alertTempThreshold = 85;
+
+    // ---- Added in 1.5.0: visual parity with the desktop overlay --------
+    boolean mixedTileShapes = false;
+    String labelAlign = "start";
+    String valueAlign = "start";
+    String metricOrder = "default";
+    float graphSmoothing = 0f;
+    boolean graphBaseline = false;
+    boolean graphAutoScale = true;
+    boolean showTotals = false;
+    boolean frametimeInline = false;
 
     private final Set<String> enabledMetrics = new LinkedHashSet<>();
 
@@ -279,6 +293,16 @@ final class OverlayConfig {
         c.alertFpsThreshold = p.getInt(PREFIX + "alert_fps_threshold", c.alertFpsThreshold);
         c.alertTempThreshold = p.getInt(PREFIX + "alert_temp_threshold", c.alertTempThreshold);
 
+        c.mixedTileShapes = p.getBoolean(PREFIX + "mixed_tile_shapes", c.mixedTileShapes);
+        c.labelAlign = p.getString(PREFIX + "label_align", c.labelAlign);
+        c.valueAlign = p.getString(PREFIX + "value_align", c.valueAlign);
+        c.metricOrder = p.getString(PREFIX + "metric_order", c.metricOrder);
+        c.graphSmoothing = p.getFloat(PREFIX + "graph_smoothing", c.graphSmoothing);
+        c.graphBaseline = p.getBoolean(PREFIX + "graph_baseline", c.graphBaseline);
+        c.graphAutoScale = p.getBoolean(PREFIX + "graph_auto_scale", c.graphAutoScale);
+        c.showTotals = p.getBoolean(PREFIX + "show_totals", c.showTotals);
+        c.frametimeInline = p.getBoolean(PREFIX + "frametime_inline", c.frametimeInline);
+
         for (String id : METRICS) {
             if (p.getBoolean(PREFIX + "metric_" + id, isDefaultMetric(id))) {
                 c.enabledMetrics.add(id);
@@ -376,6 +400,16 @@ final class OverlayConfig {
         e.putBoolean(PREFIX + "show_fps_average", showFpsAverage);
         e.putInt(PREFIX + "alert_fps_threshold", alertFpsThreshold);
         e.putInt(PREFIX + "alert_temp_threshold", alertTempThreshold);
+
+        e.putBoolean(PREFIX + "mixed_tile_shapes", mixedTileShapes);
+        e.putString(PREFIX + "label_align", labelAlign);
+        e.putString(PREFIX + "value_align", valueAlign);
+        e.putString(PREFIX + "metric_order", metricOrder);
+        e.putFloat(PREFIX + "graph_smoothing", graphSmoothing);
+        e.putBoolean(PREFIX + "graph_baseline", graphBaseline);
+        e.putBoolean(PREFIX + "graph_auto_scale", graphAutoScale);
+        e.putBoolean(PREFIX + "show_totals", showTotals);
+        e.putBoolean(PREFIX + "frametime_inline", frametimeInline);
 
         for (String id : METRICS) {
             e.putBoolean(PREFIX + "metric_" + id, enabledMetrics.contains(id));

@@ -53,6 +53,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.Date;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -564,16 +565,33 @@ public class PerfOverlay extends Service {
             return;
         }
 
+        List<String> ordered = new ArrayList<>();
+        for (String id : OverlayConfig.METRICS) {
+            if (config.metricEnabled(id)
+                    && (!config.miniMode || MINI_METRICS.contains(id))) {
+                ordered.add(id);
+            }
+        }
+        if ("alphabetical".equals(config.metricOrder)) {
+            Collections.sort(ordered, new Comparator<String>() {
+                @Override
+                public int compare(String left, String right) {
+                    return OverlayConfig.metricLabel(PerfOverlay.this, left)
+                            .compareToIgnoreCase(OverlayConfig.metricLabel(PerfOverlay.this, right));
+                }
+            });
+        } else if ("reverse".equals(config.metricOrder)) {
+            Collections.reverse(ordered);
+        }
+
         LinearLayout row = null;
         int inRow = 0;
-        for (String id : OverlayConfig.METRICS) {
-            if (!config.metricEnabled(id) || (config.miniMode && !MINI_METRICS.contains(id))) {
-                continue;
-            }
+        int tileIndex = 0;
+        for (String id : ordered) {
             Metric seed = seedMetric(id);
             histories.put(id, new ArrayDeque<>());
             Tile tile = new Tile(seed, chrome && !config.miniMode,
-                    forceInline || config.miniMode);
+                    forceInline || config.miniMode, tileIndex++);
             tiles.put(id, tile);
 
             if (inRow == 0) {
@@ -666,7 +684,19 @@ public class PerfOverlay extends Service {
 
     /** Applies the selected tile shape to a drawable. */
     private void applyTileShape(GradientDrawable drawable, int radius) {
+        applyTileShape(drawable, radius, 0);
+    }
+
+    /**
+     * Mirrors the six desktop tile shapes. "mixed" cycles through the four
+     * corner treatments so a row of tiles reads like the desktop Mixed layout.
+     */
+    private void applyTileShape(GradientDrawable drawable, int radius, int index) {
         String shape = config.tileShape == null ? "" : config.tileShape;
+        if (config.mixedTileShapes) {
+            String[] cycle = {"rounded", "pill", "square", "cut"};
+            shape = cycle[Math.abs(index) % cycle.length];
+        }
         if ("pill".equals(shape)) {
             drawable.setCornerRadius(Math.max(dp(2), radius));
         } else if ("square".equals(shape)) {
@@ -674,12 +704,16 @@ public class PerfOverlay extends Service {
         } else if ("cut".equals(shape)) {
             float r = Math.max(dp(2), radius);
             drawable.setCornerRadii(new float[]{r, r, 0f, 0f, r, r, 0f, 0f});
+        } else if ("circle".equals(shape)) {
+            // Tiles are wider than they are tall; a generous radius turns them
+            // into the desktop's capsule/circle silhouette without clipping text.
+            drawable.setCornerRadius(Math.max(dp(2), radius * 6));
         } else {
             drawable.setCornerRadius(radius);
         }
     }
 
-    private GradientDrawable tileBackground() {
+    private GradientDrawable tileBackground(int index) {
         int fill = config.tileFillColor;
         float tileAlpha = Math.max(0.1f, Math.min(1f, config.perTileOpacity / 100f));
         fill = withAlpha(fill, alphaOf(fill) / 255f * tileAlpha);
@@ -687,7 +721,7 @@ public class PerfOverlay extends Service {
         GradientDrawable drawable = new GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM, new int[]{fill, bottom});
         applyTileShape(drawable, Math.max(dp(2),
-                Math.round(config.scaled(config.cornerRadius) * 0.65f)));
+                Math.round(config.scaled(config.cornerRadius) * 0.65f)), index);
         if (config.border && config.borderWidth > 0) {
             drawable.setStroke(Math.max(1, Math.round(config.scaled(config.borderWidth) * 0.6f)),
                     withAlpha(config.borderColor, alphaOf(config.borderColor) / 255f * 0.55f));
@@ -1206,6 +1240,10 @@ public class PerfOverlay extends Service {
             m.value = String.format(Locale.US, "%.1f", fps);
         }
         m.unit = config.showUnits && !Double.isNaN(fps) ? "fps" : "";
+        if (config.frametimeInline && !Double.isNaN(shizukuFrameTime)
+                && shizukuFrameTime > 0) {
+            m.secondary = String.format(Locale.US, "%.1f ms", shizukuFrameTime);
+        }
         m.graphMax = graphMaxForFps(fps);
         m.history = Double.isNaN(fps) ? Float.NaN : (float) fps;
         m.progress = Double.isNaN(fps) || Double.isNaN(refreshHz) || refreshHz <= 0
@@ -1376,6 +1414,14 @@ public class PerfOverlay extends Service {
         m.value = parts[0];
         m.unit = config.showUnits ? parts[1] : "";
         m.history = Double.isNaN(rate) ? Float.NaN : (float) rate;
+        if (config.showTotals) {
+            long total = down ? rxTotal : txTotal;
+            if (total >= 0) {
+                String[] totals = bytesParts(total);
+                m.secondary = s("Total", "الإجمالي") + ": " + totals[0]
+                        + (totals[1].isEmpty() ? "" : " " + totals[1]);
+            }
+        }
         return m;
     }
 
@@ -1632,11 +1678,13 @@ public class PerfOverlay extends Service {
         final SparklineView graph;
         final ArrayDeque<Float> history;
         final String id;
+        final int index;
 
         int accent;
 
-        Tile(Metric metric, boolean chrome, boolean forceInline) {
+        Tile(Metric metric, boolean chrome, boolean forceInline, int index) {
             id = metric.id;
+            this.index = index;
             float scale = config.scale();
             history = histories.get(id);
             accent = resolveColor(metric);
@@ -1645,7 +1693,7 @@ public class PerfOverlay extends Service {
             root.setOrientation(LinearLayout.VERTICAL);
             root.setAlpha(Math.max(0.15f, Math.min(1f, config.perTileOpacity / 100f)));
             if (chrome) {
-                root.setBackground(tileBackground());
+                root.setBackground(tileBackground(index));
                 root.setPadding(
                         Math.max(dp(2), Math.round(config.scaled(config.tilePaddingH) * 0.75f)),
                         Math.max(dp(2), Math.round(config.scaled(config.tilePaddingV) * 0.75f)),
@@ -1681,6 +1729,7 @@ public class PerfOverlay extends Service {
             }
 
             label = label(metric.label, config.labelFontSize, config.labelColor, false);
+            label.setGravity(horizontalGravity(config.labelAlign));
             label.setSingleLine(true);
             label.setEllipsize(TextUtils.TruncateAt.END);
             label.setLetterSpacing(isArabicText(metric.label) ? 0f : 0.06f);
@@ -1708,7 +1757,7 @@ public class PerfOverlay extends Service {
 
             LinearLayout valueRow = new LinearLayout(PerfOverlay.this);
             valueRow.setOrientation(LinearLayout.HORIZONTAL);
-            valueRow.setGravity(Gravity.BOTTOM);
+            valueRow.setGravity(horizontalGravity(config.valueAlign) | Gravity.BOTTOM);
 
             if (inlineLabel) {
                 label.setSingleLine(true);
@@ -1797,7 +1846,10 @@ public class PerfOverlay extends Service {
             }
             value.setTextColor(valueColor);
 
-            String extra = metric.secondary;
+            StringBuilder extraBuilder = new StringBuilder();
+            if (metric.secondary != null && !metric.secondary.isEmpty()) {
+                extraBuilder.append(metric.secondary);
+            }
             if (config.showFpsAverage && "fps".equals(id) && history.size() >= 3) {
                 double sum = 0;
                 List<Float> sorted = new ArrayList<>(history);
@@ -1806,12 +1858,16 @@ public class PerfOverlay extends Service {
                     if (!Float.isNaN(sample)) sum += sample;
                 }
                 int low = Math.max(0, (int) ((sorted.size() - 1) * 0.01));
-                extra = s("avg", "متوسط") + " " + Math.round(sum / sorted.size())
-                        + " · 1% " + Math.round(sorted.get(low));
+                if (extraBuilder.length() > 0) extraBuilder.append(" · ");
+                extraBuilder.append(s("avg", "متوسط") + " "
+                        + Math.round(sum / sorted.size()) + " · 1% "
+                        + Math.round(sorted.get(low)));
             }
-            boolean showSecondary = (config.showUsedTotal ||
-                    (config.showFpsAverage && "fps".equals(id)))
-                    && extra != null && !extra.isEmpty();
+            String extra = extraBuilder.toString();
+            boolean showSecondary = (config.showUsedTotal || config.showTotals
+                    || config.frametimeInline
+                    || (config.showFpsAverage && "fps".equals(id)))
+                    && !extra.isEmpty();
             secondary.setText(showSecondary ? extra : "");
             secondary.setVisibility(showSecondary ? View.VISIBLE : View.GONE);
 
@@ -1836,7 +1892,8 @@ public class PerfOverlay extends Service {
                     }
                 }
                 graph.set(new ArrayList<>(history), accent, config.graphStyle,
-                        metric.graphMax);
+                        metric.graphMax, config.graphSmoothing,
+                        config.graphBaseline, config.graphAutoScale);
             }
             if (config.valueGlow) {
                 value.setShadowLayer(Math.max(4f, px(8 * config.scale())), 0f, 0f,
@@ -1936,6 +1993,9 @@ public class PerfOverlay extends Service {
         private int color = 0xFF35E0C0;
         private String style = "area";
         private float maxValue;
+        private float smoothing;
+        private boolean baseline;
+        private boolean autoScale;
 
         SparklineView() {
             super(PerfOverlay.this);
@@ -1944,12 +2004,21 @@ public class PerfOverlay extends Service {
             line.setStrokeCap(Paint.Cap.ROUND);
         }
 
-        void set(List<Float> values, int color, String style, float maxValue) {
+        void set(List<Float> values, int color, String style, float maxValue,
+                 float smoothing, boolean baseline, boolean autoScale) {
             points.clear();
-            points.addAll(values);
+            float alpha = 1f - Math.max(0f, Math.min(0.9f, smoothing));
+            float previous = values.isEmpty() ? 0f : values.get(0);
+            for (float value : values) {
+                previous = previous * (1f - alpha) + value * alpha;
+                points.add(previous);
+            }
             this.color = color;
             this.style = style;
             this.maxValue = maxValue;
+            this.smoothing = smoothing;
+            this.baseline = baseline;
+            this.autoScale = autoScale;
             invalidate();
         }
 
@@ -1964,12 +2033,22 @@ public class PerfOverlay extends Service {
             if (width <= 0 || height <= 0) {
                 return;
             }
-            float top = maxValue > 0 ? maxValue : 1f;
-            if (maxValue <= 0) {
+            float top = autoScale ? maxValue : (maxValue > 0 ? maxValue : 100f);
+            if (top <= 0) {
+                top = 1f;
                 for (float point : points) {
                     top = Math.max(top, point);
                 }
             }
+            float bottom = 0f;
+            if (!baseline) {
+                bottom = Float.MAX_VALUE;
+                for (float point : points) {
+                    bottom = Math.min(bottom, point);
+                }
+                if (bottom == Float.MAX_VALUE || bottom < 0f) bottom = 0f;
+            }
+            float span = Math.max(1f, top - bottom);
             float stepX = width / (float) (points.size() - 1);
             float pad = 2f;
 
@@ -1977,7 +2056,7 @@ public class PerfOverlay extends Service {
             float firstY = 0;
             for (int i = 0; i < points.size(); i++) {
                 float x = i * stepX;
-                float y = height - pad - Math.max(0f, Math.min(1f, points.get(i) / top))
+                float y = height - pad - Math.max(0f, Math.min(1f, (points.get(i) - bottom) / span))
                         * (height - pad * 2f);
                 if (i == 0) {
                     path.moveTo(x, y);
@@ -2080,6 +2159,13 @@ public class PerfOverlay extends Service {
         } catch (NumberFormatException ignored) {
             return Double.NaN;
         }
+    }
+
+    /** Horizontal gravity matching the desktop label/value alignment options. */
+    private static int horizontalGravity(String align) {
+        if ("center".equals(align)) return Gravity.CENTER_HORIZONTAL;
+        if ("end".equals(align)) return Gravity.END;
+        return Gravity.START;
     }
 
     private static int alphaOf(int color) {

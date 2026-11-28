@@ -501,11 +501,17 @@ public class OverlayCustomizeActivity extends Activity {
         card.addView(choiceBlock(s("Tile shape", "شكل البطاقة"),
                 OverlayConfig.TILE_SHAPES, config.tileShape,
                 new String[]{s("Rounded", "مستديرة"), s("Pill", "حبّة"),
-                        s("Square", "مربعة"), s("Cut corner", "زاوية مقطوعة")},
+                        s("Square", "مربعة"), s("Cut corner", "زاوية مقطوعة"),
+                        s("Circle", "دائرية"), s("Mixed", "مختلطة")},
                 value -> {
                     config.tileShape = value;
                     commitAndRebuild();
                 }));
+        addSwitch(card, s("Cycle tile shapes (Mixed)", "تناوب أشكال البطاقات (مختلطة)"),
+                config.mixedTileShapes, value -> {
+                    config.mixedTileShapes = value;
+                    commitAndRebuild();
+                });
         addSlider(card, s("Tile opacity", "شفافية البطاقة"), 15, 100,
                 config.perTileOpacity, "%", value -> config.perTileOpacity = value);
 
@@ -552,6 +558,33 @@ public class OverlayCustomizeActivity extends Activity {
                     config.orientation = value;
                     commitAndRebuild();
                 }), orientationParams);
+
+        card.addView(choiceBlock(s("Reading order", "ترتيب القراءات"),
+                OverlayConfig.METRIC_ORDERS, config.metricOrder, null,
+                value -> {
+                    config.metricOrder = value;
+                    commitAndRebuild();
+                }));
+
+        LinearLayout.LayoutParams alignParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        alignParams.topMargin = dp(12);
+        card.addView(choiceBlock(s("Label alignment", "محاذاة التسمية"),
+                OverlayConfig.ALIGNMENTS, config.labelAlign, null,
+                value -> {
+                    config.labelAlign = value;
+                    commitAndRebuild();
+                }), alignParams);
+
+        LinearLayout.LayoutParams valueAlignParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        valueAlignParams.topMargin = dp(12);
+        card.addView(choiceBlock(s("Value alignment", "محاذاة القيمة"),
+                OverlayConfig.ALIGNMENTS, config.valueAlign, null,
+                value -> {
+                    config.valueAlign = value;
+                    commitAndRebuild();
+                }), valueAlignParams);
 
         addSlider(card, s("Scale", "المقياس"), 60, 180,
                 Math.round(config.globalScale * 100f), "x",
@@ -672,6 +705,10 @@ public class OverlayCustomizeActivity extends Activity {
                 config.showSessionTime, value -> config.showSessionTime = value);
         addSwitch(card, s("Show used / total", "إظهار المستخدم / الإجمالي"),
                 config.showUsedTotal, value -> config.showUsedTotal = value);
+        addSwitch(card, s("Show network totals", "إظهار إجمالي الشبكة"),
+                config.showTotals, value -> config.showTotals = value);
+        addSwitch(card, s("Frame time beside FPS", "زمن الإطار بجانب الإطارات"),
+                config.frametimeInline, value -> config.frametimeInline = value);
         addSwitch(card, s("Show progress", "إظهار المؤشر"),
                 config.showProgress, value -> config.showProgress = value);
         addSwitch(card, s("Value glow", "توهج القيمة"),
@@ -813,6 +850,13 @@ public class OverlayCustomizeActivity extends Activity {
                 config.graphWidth, " px", value -> config.graphWidth = value);
         addSlider(card, s("Graph height", "ارتفاع الرسم"), 8, 60,
                 config.graphHeight, " px", value -> config.graphHeight = value);
+        addSlider(card, s("Graph smoothing", "تنعيم الرسم"), 0, 90,
+                Math.round(config.graphSmoothing * 100f), "%",
+                value -> config.graphSmoothing = value / 100f);
+        addSwitch(card, s("Graph baseline at zero", "خط الأساس عند الصفر"),
+                config.graphBaseline, value -> config.graphBaseline = value);
+        addSwitch(card, s("Auto-scale graph", "تحجيم الرسم تلقائيًا"),
+                config.graphAutoScale, value -> config.graphAutoScale = value);
     }
 
     // ------------------------------------------------------------------
@@ -926,8 +970,8 @@ public class OverlayCustomizeActivity extends Activity {
         params.setMargins(dp(16), dp(10), dp(16), dp(8));
         content.addView(reset, params);
 
-        TextView footer = text(s("CleanMeter Phone 1.2.1 — every value on this screen is applied in real time.",
-                "كلين ميتر للهاتف 1.2.1 — كل قيمة في هذه الشاشة تُطبّق مباشرة."),
+        TextView footer = text(s("CleanMeter Phone 1.5.0 — every value on this screen is applied in real time.",
+                "كلين ميتر للهاتف 1.5.0 — كل قيمة في هذه الشاشة تُطبّق مباشرة."),
                 10, MUTED, false);
         footer.setGravity(Gravity.CENTER);
         footer.setPadding(dp(24), dp(4), dp(24), dp(10));
@@ -1079,6 +1123,12 @@ public class OverlayCustomizeActivity extends Activity {
             case "line": return s("Line", "خط");
             case "area": return s("Area", "مساحة");
             case "bars": return s("Bars", "أعمدة");
+            case "start": return s("Start", "البداية");
+            case "center": return s("Center", "الوسط");
+            case "end": return s("End", "النهاية");
+            case "default": return s("Default", "الافتراضي");
+            case "alphabetical": return s("Alphabetical", "أبجدي");
+            case "reverse": return s("Reverse", "معكوس");
             case "auto": return s("Auto", "تلقائي");
             case "vertical": return s("Vertical", "عمودي");
             case "horizontal": return s("Horizontal", "أفقي");
